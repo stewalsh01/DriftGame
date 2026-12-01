@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://0i3faub7w1od"]
 
 [ext_resource type="Script" uid="uid://cffaapancdx1l" path="res://DriftGame/scripts/car/car_controller.gd" id="1_640n6"]
-[ext_resource type="PackedScene" uid="uid://d18pxbfg2nw7p" path="res://DriftGame/assets/models/cars/Car1.glb" id="2_atbgf"]
 [ext_resource type="Script" uid="uid://bmt6oqf6bv2rl" path="res://DriftGame/scripts/car/car_visuals.gd" id="3_i0cy3"]
 [ext_resource type="Script" uid="uid://mxkrgwkaodi4" path="res://DriftGame/scripts/car/car_effects.gd" id="4_mktpu"]
 [ext_resource type="PackedScene" uid="uid://7j0ufyo02gb2" path="res://DriftGame/scenes/subaru_optimised.tscn" id="6_i0cy3"]
@@ -11,53 +10,9 @@
 [node name="Car" type="CharacterBody3D" unique_id=431588838]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
 script = ExtResource("1_640n6")
+selected_car = null
 selected_tuning_preset = 2
-
-[node name="SportsCar2" parent="." unique_id=859367144 instance=ExtResource("2_atbgf")]
-visible = false
-
-[node name="BrakeLightRight" type="OmniLight3D" parent="SportsCar2" unique_id=493729077]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4349551, 0.66190386, -1.8096156)
-light_color = Color(1, 0, 0, 1)
-omni_range = 1.0
-omni_attenuation = 2.0
-
-[node name="BrakeLightLeft" type="OmniLight3D" parent="SportsCar2" unique_id=731730222]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.46623167, 0.662, -1.7984363)
-light_color = Color(1, 0, 0, 1)
-omni_range = 1.0
-omni_attenuation = 2.0
-
-[node name="HeadlightLeft" type="SpotLight3D" parent="SportsCar2" unique_id=182935832 groups=["car_night_lights"]]
-transform = Transform3D(1, -8.742277e-08, 8.742277e-08, -8.742278e-08, -0.99999994, 0, 8.742278e-08, -7.642741e-15, -0.99999994, 0.4950864, 0.4459557, 1.9270523)
-light_color = Color(1, 0.9490196, 0.8627451, 1)
-light_energy = 20.0
-shadow_enabled = true
-spot_range = 35.0
-spot_angle = 50.0
-
-[node name="HeadlightRight" type="SpotLight3D" parent="SportsCar2" unique_id=701417957 groups=["car_night_lights"]]
-transform = Transform3D(1, -8.742278e-08, 8.742278e-08, -8.742278e-08, -1, 0, 8.742278e-08, -7.642742e-15, -1, -0.5123281, 0.4459557, 1.9270523)
-light_color = Color(1, 0.9490196, 0.8627451, 1)
-light_energy = 20.0
-shadow_enabled = true
-spot_range = 35.0
-spot_angle = 50.0
-
-[node name="TailLightLeft" type="SpotLight3D" parent="SportsCar2" unique_id=1705684165 groups=["car_night_lights"]]
-transform = Transform3D(1, 0, 0, 0, 0.8660254, 0.5, 0, -0.5, 0.8660254, 0.4031152, 0.69227684, -1.8792436)
-light_color = Color(1, 0.1882353, 0.1882353, 1)
-light_energy = 4.0
-spot_range = 1.0
-spot_angle_attenuation = 2.0
-
-[node name="TailLightRight" type="SpotLight3D" parent="SportsCar2" unique_id=6630595 groups=["car_night_lights"]]
-transform = Transform3D(1, 0, 0, 0, 0.8660254, 0.5, 0, -0.5, 0.8660254, -0.4722054, 0.69227684, -1.8792436)
-light_color = Color(1, 0.1882353, 0.1882353, 1)
-light_energy = 4.0
-shadow_enabled = true
-spot_range = 1.0
-spot_angle_attenuation = 2.0
+drift_physics_mode = null
 
 [node name="CarVisuals" type="Node3D" parent="." unique_id=1630913572]
 script = ExtResource("3_i0cy3")
@@ -76,5 +31,3 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6717156, 0, -1.2707145)
 
 [node name="Subaru_BRZ_Optimised" parent="." unique_id=1905095576 instance=ExtResource("6_i0cy3")]
 transform = Transform3D(-0.93, 0, 1.404261e-07, 0, 0.93, 0, -1.404261e-07, 0, -0.93, 0, 0, 0)
-
-[editable path="SportsCar2"]

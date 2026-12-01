@@ -54,11 +54,11 @@ const SHARED := {
 
 
 # ================================================================
-# CAR 1
+# CAR TEMPLATE
 # ================================================================
 
-const CAR_1 := {
-	"name": "Car 1",
+const CAR_TEMPLATE := {
+	"name": "New Car",
 	"engine_sound": 1,
 	
 	"brake_force": 16.0,
@@ -219,7 +219,8 @@ static func get_car(
 		3:
 			car = CAR_3.duplicate(true)
 		_:
-			car = CAR_1.duplicate(true)
+			push_warning("Unknown car number: %d" % car_number)
+			car = CAR_3.duplicate(true)
 
 
 	car.merge(SHARED)

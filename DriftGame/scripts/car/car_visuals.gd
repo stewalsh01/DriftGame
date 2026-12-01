@@ -148,6 +148,9 @@ var headlights: Array[SpotLight3D] = []
 # ================================================================
 
 func _ready() -> void:
+	if car.selected_car != 2 and car.selected_car != 3:
+		car.selected_car = 3
+
 	visual_config = CarVisualSettings.get_car(
 		car.selected_car
 	)
@@ -163,7 +166,6 @@ func _ready() -> void:
 		return
 	
 	for model_name: String in [
-		"SportsCar2",
 		"Car2",
 		"Subaru_BRZ_Optimised"
 	]:

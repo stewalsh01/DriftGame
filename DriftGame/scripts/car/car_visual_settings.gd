@@ -2,10 +2,10 @@ extends RefCounted
 
 
 # ================================================================
-# CAR 1
+# CAR TEMPLATE
 # ================================================================
 
-const CAR_1 := {
+const CAR_TEMPLATE := {
 	"model_node": "SportsCar2",
 	"steer_axis": "y",
 
@@ -117,4 +117,5 @@ static func get_car(car_number: int) -> Dictionary:
 		3:
 			return CAR_3.duplicate(true)
 		_:
-			return CAR_1.duplicate(true)
+			push_warning("Unknown car number: %d" % car_number)
+			return CAR_3.duplicate(true)

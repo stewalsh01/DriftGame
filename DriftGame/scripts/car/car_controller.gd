@@ -38,7 +38,6 @@ const DONUT_STEERING_THRESHOLD: float = 0.5
 @export_enum("Original", "Drift", "Race")
 var selected_tuning_preset: int = 0
 var car_config: Dictionary
-@onready var car_1_model: Node3D = $SportsCar2
 @onready var car_2_model: Node3D = $Car2
 @onready var car_3_model: Node3D = $Subaru_BRZ_Optimised
 
@@ -288,8 +287,12 @@ func get_gear_max_speed(gear: int) -> float:
 func _ready() -> void:
 	floor_snap_length = FLOOR_SNAP_LENGTH
 	floor_max_angle = deg_to_rad(FLOOR_MAX_ANGLE_DEG)
+
+	if selected_car != 2 and selected_car != 3:
+		selected_car = 3
+
 	car_config = CarSettings.get_car(selected_car, selected_tuning_preset)
-	car_1_model.visible = selected_car == 1
+
 	car_2_model.visible = selected_car == 2
 	car_3_model.visible = selected_car == 3
 
