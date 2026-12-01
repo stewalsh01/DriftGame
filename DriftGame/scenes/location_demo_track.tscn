@@ -37,7 +37,7 @@ sky = SubResource("Sky_xsl7h")
 tonemap_mode = 4
 ssao_intensity = 5.0
 glow_enabled = true
-glow_intensity = 6.0
+glow_intensity = 4.0
 glow_strength = 0.8
 glow_bloom = 0.1
 glow_blend_mode = 2
@@ -1075,7 +1075,7 @@ spot_range = 50.0
 spot_angle = 50.0
 
 [node name="light1warm14" parent="." unique_id=2133925657 instance=ExtResource("22_immm6")]
-transform = Transform3D(-0.67619693, 0, -0.73672086, 0, 1, 0, 0.73672086, 0, -0.67619693, 101.772415, -0.27142334, -22.59729)
+transform = Transform3D(-0.67619693, 0, -0.73672086, 0, 1, 0, 0.73672086, 0, -0.67619693, 94.980415, -0.27142334, -18.171041)
 
 [node name="StaticBody3D" type="StaticBody3D" parent="light1warm14" unique_id=1525038577]
 
@@ -1084,7 +1084,7 @@ shape = SubResource("CylinderShape3D_edvm6")
 
 [node name="SpotLightBack" type="SpotLight3D" parent="light1warm14" unique_id=778012727]
 transform = Transform3D(-0.99862945, -0.03364096, 0.040091734, 0, 0.7660444, 0.6427875, -0.052336045, 0.64190656, -0.76499444, 0, 7.126343, 1.6081543)
-light_color = Color(0.13725491, 0.60784316, 0.22745098, 1)
+light_color = Color(0.80784315, 0, 0.58431375, 1)
 light_energy = 60.0
 light_indirect_energy = 0.5
 shadow_enabled = true

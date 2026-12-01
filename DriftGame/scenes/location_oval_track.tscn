@@ -9,6 +9,28 @@
 [ext_resource type="Script" uid="uid://ciahp2kne72qx" path="res://DriftGame/scripts/world/road_generator.gd" id="6_yrwh6"]
 [ext_resource type="PackedScene" uid="uid://cc78e5ufabr4g" path="res://DriftGame/scenes/start_finish_line.tscn" id="8_agyq7"]
 [ext_resource type="PackedScene" uid="uid://t5ptb1snkvb3" path="res://DriftGame/assets/models/track/StartFinishArch.glb" id="9_20rll"]
+[ext_resource type="PackedScene" uid="uid://rrio6274gb6i" path="res://DriftGame/assets/models/track/moon.glb" id="10_20rll"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_agyq7"]
+
+[sub_resource type="Sky" id="Sky_xsl7h"]
+sky_material = SubResource("ProceduralSkyMaterial_agyq7")
+
+[sub_resource type="Environment" id="Environment_20rll"]
+background_mode = 2
+sky = SubResource("Sky_xsl7h")
+tonemap_mode = 4
+ssao_intensity = 5.0
+glow_enabled = true
+glow_intensity = 4.0
+glow_strength = 0.8
+glow_bloom = 0.1
+glow_blend_mode = 2
+glow_hdr_threshold = 0.2
+fog_light_color = Color(0.5294118, 0.58431375, 0.64705884, 1)
+fog_light_energy = 0.5
+fog_density = 0.003
+fog_aerial_perspective = 0.3
 
 [sub_resource type="Gradient" id="Gradient_i8xw8"]
 offsets = PackedFloat32Array(0.2, 1)
@@ -139,6 +161,9 @@ data = PackedVector3Array(-41.02482, 0.04, -35.91183, -39.847885, 0.04, -36.0848
 
 [node name="LocationOvalTrack" type="Node3D" unique_id=1580683034]
 
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=2036377922]
+environment = SubResource("Environment_20rll")
+
 [node name="Terrain3D" type="Terrain3D" parent="." unique_id=1873844649]
 data_directory = "res://DriftGame/assets/terrain/location_04"
 material = SubResource("Terrain3DMaterial_oeko2")
@@ -205,5 +230,8 @@ light_energy = 30.0
 light_indirect_energy = 0.5
 shadow_enabled = true
 spot_range = 20.0
+
+[node name="moon" parent="." unique_id=994539852 instance=ExtResource("10_20rll")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -854.98785, 109.87628, 132.38841)
 
 [editable path="CarSpawn/StartFinishLine"]
