@@ -5,6 +5,12 @@ const CarSettings = preload("res://DriftGame/scripts/car/car_settings.gd")
 # PHYSICS CONSTANTS
 # ================================================================
 
+const DRIFT_EXIT_GRACE_PERIOD: float = 0.15
+const DISPLAY_RPM_SHIFT_POINT: float = 6300.0
+const DISPLAY_RPM_AFTER_SHIFT: float = 5000.0
+const DISPLAY_RPM_RESPONSE: float = 10000.0
+const DRIFT_TIGHTENING_RESPONSE: float = 5.0
+
 const GRAVITY: float = 16.0
 const FLOOR_SNAP_LENGTH: float = 0.1
 const FLOOR_MAX_ANGLE_DEG: float = 60.0
@@ -140,9 +146,8 @@ var donut_angular_velocity: float = 0.0
 var donut_active: bool = false
 
 var modern_counter_steer_input: float = 0.0
-
 var drift_tightening_amount: float = 0.0
-const DRIFT_TIGHTENING_RESPONSE: float = 5.0
+
 # ================================================================
 # WHEELSPIN
 # ================================================================
@@ -206,7 +211,6 @@ var wheelspin_timer: float = 0.0
 
 # Drift exit grace period
 var drift_exit_grace_timer: float = 0.0
-const DRIFT_EXIT_GRACE_PERIOD: float = 0.15
 
 # Airborne tracking (simplified)
 var was_airborne: bool = false
@@ -214,17 +218,9 @@ var airborne_time: float = 0.0
 var last_ground_normal: Vector3 = Vector3.UP
 
 # ================================================================
-# SIGNALS
-# ================================================================
-# (Signals removed - were causing issues)
-
-# ================================================================
 # DISPLAY RPM CONFIGURATION
 # ================================================================
 
-const DISPLAY_RPM_SHIFT_POINT: float = 6300.0
-const DISPLAY_RPM_AFTER_SHIFT: float = 5000.0
-const DISPLAY_RPM_RESPONSE: float = 10000.0
 
 var gear_rpm_map: Array[Dictionary] = []
 
@@ -289,12 +285,10 @@ func get_gear_max_speed(gear: int) -> float:
 func _ready() -> void:
 	floor_snap_length = FLOOR_SNAP_LENGTH
 	floor_max_angle = deg_to_rad(FLOOR_MAX_ANGLE_DEG)
-
 	if selected_car != 2 and selected_car != 3:
 		selected_car = 3
 
 	car_config = CarSettings.get_car(selected_car, selected_tuning_preset)
-
 	car_2_model.visible = selected_car == 2
 	car_3_model.visible = selected_car == 3
 
@@ -342,7 +336,7 @@ func _ready() -> void:
 
 	handbrake_force = car_config["handbrake_force"]
 	high_speed_handbrake_force = car_config["high_speed_handbrake_force"]
-	
+
 	wheelspin_entry_rpm = car_config["wheelspin_entry_rpm"]
 	wheelspin_exit_rpm = car_config["wheelspin_exit_rpm"]
 
@@ -351,7 +345,7 @@ func _ready() -> void:
 
 	chain_drift_angle = car_config["chain_drift_angle"]
 	wheelspin_min_throttle = car_config["wheelspin_min_throttle"]
-	
+
 	launch_hold_max_speed = car_config["launch_hold_max_speed"]
 
 	launch_min_rpm = car_config["launch_min_rpm"]
@@ -360,7 +354,7 @@ func _ready() -> void:
 	launch_acceleration_multiplier = car_config["launch_acceleration_multiplier"]
 	launch_wheelspin_time = car_config["launch_wheelspin_time"]
 	wheelspin_max_time = car_config["wheelspin_max_time"]
-	
+
 	idle_rpm = car_config["idle_rpm"]
 	max_rpm = car_config["max_rpm"]
 	rpm_response = car_config["rpm_response"]
@@ -729,7 +723,7 @@ func update_gearbox(delta: float, input: Dictionary, velocity_state: Dictionary)
 			if launch_shift_timer >= 0.5:
 				current_gear += 1
 				rpm = 5000.0
-				display_rpm = 5000.0
+				display_rpm = DISPLAY_RPM_AFTER_SHIFT
 				launch_shift_timer = 0.0
 		else:
 			launch_shift_timer = 0.0
@@ -773,9 +767,9 @@ func update_gearbox(delta: float, input: Dictionary, velocity_state: Dictionary)
 
 			# Allow upshifts through all five gears.
 			if throttle > 0.0:
-				if current_gear >= 1 and current_gear < 5 and display_rpm >= 6300.0 and speed > 0.5:
+				if current_gear >= 1 and current_gear < 5 and display_rpm >= DISPLAY_RPM_SHIFT_POINT and speed > 0.5:
 					current_gear += 1
-					display_rpm = 5000.0
+					display_rpm = DISPLAY_RPM_AFTER_SHIFT
 
 			# ------------------------------------------------
 			# NEUTRAL
@@ -938,6 +932,25 @@ func handle_normal_driving(
 # CLASSIC DRIFT PHYSICS
 # ================================================================
 
+func get_drift_tightening_bonus(delta: float, steering_input: float) -> float:
+	var target_tightening: float = 0.0
+	if steering_input != 0.0 and sign(steering_input) == drift_direction:
+		target_tightening = absf(steering_input)
+
+	drift_tightening_amount = move_toward(
+		drift_tightening_amount,
+		target_tightening,
+		DRIFT_TIGHTENING_RESPONSE * delta
+	)
+	return drift_tightening_amount * drift_tightening_grip
+
+
+func apply_drift_handbrake(horizontal_velocity: Vector3, speed: float, delta: float) -> Vector3:
+	var speed_ratio: float = clampf(speed / max_speed, 0.0, 1.0)
+	var current_handbrake_force: float = lerpf(handbrake_force, high_speed_handbrake_force, speed_ratio)
+	return horizontal_velocity.move_toward(Vector3.ZERO, current_handbrake_force * delta)
+
+
 func handle_drift_classic(
 	delta: float,
 	throttle: float,
@@ -963,46 +976,14 @@ func handle_drift_classic(
 	)
 
 	var current_drift_grip: float = drift_grip
-	var target_tightening: float = 0.0
 
-	# Steering into the drift progressively tightens the radius.
-	if (
-		steering_input != 0.0
-		and sign(steering_input) == drift_direction
-	):
-		target_tightening = absf(steering_input)
-
-	drift_tightening_amount = move_toward(
-		drift_tightening_amount,
-		target_tightening,
-		DRIFT_TIGHTENING_RESPONSE * delta
-	)
-
-	current_drift_grip += (
-		drift_tightening_amount
-		* drift_tightening_grip
-	)
+	current_drift_grip += get_drift_tightening_bonus(delta, steering_input)
 
 	# Handbrake reduces grip and removes speed.
 	if handbrake:
 		current_drift_grip = handbrake_drift_grip
 
-		var handbrake_speed_ratio: float = clampf(
-			speed / max_speed,
-			0.0,
-			1.0
-		)
-
-		var current_handbrake_force: float = lerpf(
-			handbrake_force,
-			high_speed_handbrake_force,
-			handbrake_speed_ratio
-		)
-
-		horizontal_velocity = horizontal_velocity.move_toward(
-			Vector3.ZERO,
-			current_handbrake_force * delta
-		)
+		horizontal_velocity = apply_drift_handbrake(horizontal_velocity, speed, delta)
 
 	horizontal_velocity = apply_grip(
 		horizontal_velocity,
@@ -1118,23 +1099,10 @@ func handle_drift_modern(
 	# ================================================
 	# STEERING INTO DRIFT
 	# ================================================
-	# Steering into the drift tightens the radius
-	if (
-		steering_input != 0.0
-		and sign(steering_input) == drift_direction
-	):
-		# Reduce the tightening grip bonus as the drift angle increases.
-		var angle_ratio: float = clampf(
-			absf(drift_angle) / 65.0,
-			0.0,
-			1.0
-		)
-		var tightening_multiplier: float = lerpf(1.0, 0.35, angle_ratio)
-		current_drift_grip += (
-			absf(steering_input)
-			* drift_tightening_grip
-			* tightening_multiplier
-		)
+	# Progressive tightening, reduced at deeper angles.
+	var tightening_angle_ratio: float = clampf(absf(drift_angle) / 65.0, 0.0, 1.0)
+	var tightening_multiplier: float = lerpf(1.0, 0.35, tightening_angle_ratio)
+	current_drift_grip += get_drift_tightening_bonus(delta, steering_input) * tightening_multiplier
 
 	# ================================================
 	# HANDBRAKE
@@ -1143,22 +1111,7 @@ func handle_drift_modern(
 	if handbrake:
 		current_drift_grip = handbrake_drift_grip
 
-		var handbrake_speed_ratio: float = clampf(
-			speed / max_speed,
-			0.0,
-			1.0
-		)
-
-		var current_handbrake_force: float = lerpf(
-			handbrake_force,
-			high_speed_handbrake_force,
-			handbrake_speed_ratio
-		)
-
-		horizontal_velocity = horizontal_velocity.move_toward(
-			Vector3.ZERO,
-			current_handbrake_force * delta
-		)
+		horizontal_velocity = apply_drift_handbrake(horizontal_velocity, speed, delta)
 
 	# ================================================
 	# APPLY GRIP
@@ -1563,6 +1516,12 @@ func update_rpm(
 # STATE CHANGES
 # ================================================================
 
+func reset_drift_state() -> void:
+	drift_exit_grace_timer = 0.0
+	drift_tightening_amount = 0.0
+	modern_counter_steer_input = 0.0
+
+
 func enter_drift(
 	steering_input: float
 ) -> void:
@@ -1572,8 +1531,7 @@ func enter_drift(
 	wheelspin_from_launch = false
 	wheelspin_timer = 0.0
 
-	drift_exit_grace_timer = 0.0
-	drift_tightening_amount = 0.0
+	reset_drift_state()
 
 
 func enter_drift_from_angle(
@@ -1589,7 +1547,7 @@ func enter_drift_from_angle(
 	wheelspin_from_launch = false
 	wheelspin_timer = 0.0
 
-	drift_exit_grace_timer = 0.0
+	reset_drift_state()
 
 
 func enter_wheelspin() -> void:
@@ -1598,7 +1556,7 @@ func enter_wheelspin() -> void:
 	wheelspin_from_launch = false
 	wheelspin_timer = wheelspin_max_time
 
-	drift_exit_grace_timer = 0.0
+	reset_drift_state()
 
 
 func enter_launch_wheelspin() -> void:
@@ -1611,7 +1569,7 @@ func enter_launch_wheelspin() -> void:
 	donut_active = false
 	donut_angular_velocity = 0.0
 
-	drift_exit_grace_timer = 0.0
+	reset_drift_state()
 
 
 func enter_normal() -> void:
@@ -1624,7 +1582,7 @@ func enter_normal() -> void:
 	donut_active = false
 	donut_angular_velocity = 0.0
 
-	drift_exit_grace_timer = 0.0
+	reset_drift_state()
 
 
 # ================================================================
@@ -1750,7 +1708,7 @@ func get_horizontal_velocity() -> Vector3:
 		0.0,
 		velocity.z
 	)
-	
+
 func get_skid_intensity() -> float:
 	var rpm_ratio: float = clampf(
 		inverse_lerp(
