@@ -32,9 +32,9 @@ var CAMERA_PRESETS: Array[Dictionary] = [
 		"locked_to_car": false,
 		"position": Vector3(0.0, 12.0, 6.0),
 		"angle": -65.0,
-		"size": 26.0,
+		"size": 23.0,
 		"speed_zoom": true,
-		"high_speed_size": 30.0
+		"high_speed_size": 36.0
 	},
 
 	# C2 - Car-locked camera
@@ -43,9 +43,9 @@ var CAMERA_PRESETS: Array[Dictionary] = [
 		"locked_to_car": true,
 		"position": Vector3(0.0, 12.0, 6.0),
 		"angle": -65.0,
-		"size": 26.0,
+		"size": 23.0,
 		"speed_zoom": true,
-		"high_speed_size": 30.0
+		"high_speed_size": 36.0
 	},
 
 	# C4 - Full world overview
@@ -77,7 +77,7 @@ var CAMERA_PRESETS: Array[Dictionary] = [
 
 @export_category("Speed Zoom")
 
-@export var max_speed_reference: float = 14.0
+@export var max_speed_reference: float = 30.0
 
 
 # ================================================================

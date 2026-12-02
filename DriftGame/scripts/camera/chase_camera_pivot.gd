@@ -6,6 +6,13 @@ extends Node3D
 @export var rotation_speed: float = 2.5
 @export var transition_speed: float = 5.0
 
+@export_category("Drift Camera Tilt")
+
+@export var drift_tilt_enabled: bool = true
+@export var drift_tilt_angle: float = 4.0
+@export var drift_tilt_speed: float = 1.5
+@export var drift_tilt_max_drift_angle: float = 60.0
+
 @onready var chase_camera: Camera3D = get_child(0) as Camera3D
 
 var chase_position: Vector3
@@ -43,7 +50,49 @@ func _physics_process(delta: float) -> void:
 
 	if transitioning:
 		update_transition(delta)
+	else:
+		update_drift_tilt(delta)
 
+
+# ================================================================
+# DRIFT CAMERA TILT
+# ================================================================
+
+func update_drift_tilt(delta: float) -> void:
+	var target_tilt: float = 0.0
+
+	if drift_tilt_enabled:
+		if target.drive_state == target.DriveState.DRIFT:
+			var drift_angle: float = target.get_drift_angle(
+				target.get_horizontal_velocity()
+			)
+
+			var tilt_ratio: float = clampf(
+				absf(drift_angle) / drift_tilt_max_drift_angle,
+				0.0,
+				1.0
+			)
+
+			target_tilt = (
+				-target.drift_direction
+				* deg_to_rad(drift_tilt_angle)
+				* tilt_ratio
+			)
+
+	chase_camera.rotation.z = lerp_angle(
+		chase_camera.rotation.z,
+		chase_rotation.z + target_tilt,
+		clampf(
+			drift_tilt_speed * delta,
+			0.0,
+			1.0
+		)
+	)
+
+
+# ================================================================
+# CAMERA TRANSITION
+# ================================================================
 
 func start_transition(from_camera: Camera3D) -> void:
 	chase_camera.global_transform = from_camera.global_transform
