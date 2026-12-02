@@ -140,29 +140,46 @@ const CAR_3 := {
 	"name": "Subaru BRZ",
 	"engine_sound": 1,
 
-	"brake_force": 16.0,
-	"high_speed_brake_force": 10.0,
+	# Movement
+	"friction": 7.0,
+	"coast_deceleration": 1.8,
+
+	# Steering
+	"low_speed_steering": 1.4,
+	"high_speed_steering": 0.95,
+	"normal_grip": 8.5,
+
+	# Drifting
+	"drift_grip": 1.1,
+	"drift_tightening_grip": 2.8,
+	"drift_steering": 1.5,
+	"drift_throttle_rotation": 0.55,
+
+	# Braking
+	"brake_force": 18.0,
+	"high_speed_brake_force": 12.0,
 
 	"handbrake_force": 7.0,
 	"high_speed_handbrake_force": 4.0,
 
-	"acceleration": 5.0,
-	"reverse_acceleration": 7.0,
+	# Acceleration
+	"acceleration": 6.0,
+	"reverse_acceleration": 7.5,
 
 	"gear_acceleration": [
-		12.0,
-		10.0,
+		11.0,
+		9.5,
 		8.0,
-		6.0,
-		5.0
+		6.5,
+		4.5
 	],
 
 	"gear_max_speed": [
 		7.0,
 		14.0,
 		20.0,
-		26.0,
-		32.0
+		28.0,
+		40.0
 	],
 
 	"max_speed": 15.0,

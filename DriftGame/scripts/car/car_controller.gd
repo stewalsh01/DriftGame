@@ -141,6 +141,8 @@ var donut_active: bool = false
 
 var modern_counter_steer_input: float = 0.0
 
+var drift_tightening_amount: float = 0.0
+const DRIFT_TIGHTENING_RESPONSE: float = 5.0
 # ================================================================
 # WHEELSPIN
 # ================================================================
@@ -961,16 +963,25 @@ func handle_drift_classic(
 	)
 
 	var current_drift_grip: float = drift_grip
+	var target_tightening: float = 0.0
 
-	# Steering into the drift tightens the radius.
+	# Steering into the drift progressively tightens the radius.
 	if (
 		steering_input != 0.0
 		and sign(steering_input) == drift_direction
 	):
-		current_drift_grip += (
-			absf(steering_input)
-			* drift_tightening_grip
-		)
+		target_tightening = absf(steering_input)
+
+	drift_tightening_amount = move_toward(
+		drift_tightening_amount,
+		target_tightening,
+		DRIFT_TIGHTENING_RESPONSE * delta
+	)
+
+	current_drift_grip += (
+		drift_tightening_amount
+		* drift_tightening_grip
+	)
 
 	# Handbrake reduces grip and removes speed.
 	if handbrake:
@@ -1562,6 +1573,7 @@ func enter_drift(
 	wheelspin_timer = 0.0
 
 	drift_exit_grace_timer = 0.0
+	drift_tightening_amount = 0.0
 
 
 func enter_drift_from_angle(
