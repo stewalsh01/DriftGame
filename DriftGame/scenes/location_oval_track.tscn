@@ -9,7 +9,7 @@
 [ext_resource type="Script" uid="uid://ciahp2kne72qx" path="res://DriftGame/scripts/world/road_generator.gd" id="6_yrwh6"]
 [ext_resource type="PackedScene" uid="uid://cc78e5ufabr4g" path="res://DriftGame/scenes/start_finish_line.tscn" id="8_agyq7"]
 [ext_resource type="PackedScene" uid="uid://t5ptb1snkvb3" path="res://DriftGame/assets/models/track/StartFinishArch.glb" id="9_20rll"]
-[ext_resource type="PackedScene" uid="uid://rrio6274gb6i" path="res://DriftGame/assets/models/track/moon.glb" id="10_20rll"]
+[ext_resource type="PackedScene" uid="uid://dls1jys5ob7nq" path="res://DriftGame/assets/models/track/moon.glb" id="10_20rll"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_agyq7"]
 
@@ -174,7 +174,7 @@ metadata/_edit_lock_ = true
 
 [node name="Racetrack" type="Node3D" parent="." unique_id=1807872842]
 
-[node name="RoadPath" type="Path3D" parent="Racetrack" unique_id=485386408]
+[node name="RoadPath" type="Path3D" parent="Racetrack" unique_id=485386408 groups=["track_direction_path"]]
 curve = SubResource("Curve3D_piv5t")
 script = ExtResource("5_uqy5r")
 
@@ -197,7 +197,7 @@ light_energy = 1.5
 [node name="CarSpawn" type="Marker3D" parent="." unique_id=282820020]
 transform = Transform3D(2.6897587e-05, 0, -1, 0, 1, 0, 1, 0, 2.6897587e-05, 4.255975, 1, -32.3311)
 
-[node name="StartFinishLine" parent="CarSpawn" unique_id=423812783 instance=ExtResource("8_agyq7")]
+[node name="StartFinishLine" parent="CarSpawn" unique_id=423812783 groups=["track_direction_path", "track_start_finish"] instance=ExtResource("8_agyq7")]
 transform = Transform3D(1.1491833, 0, 0.04332665, 0, 1.1500001, 0, -0.04332665, 0, 1.1491833, 0.09799194, -0.9873047, 7.5286236)
 
 [node name="StartFinishArch" parent="." unique_id=476110203 instance=ExtResource("9_20rll")]

@@ -32,7 +32,7 @@ var CAMERA_PRESETS: Array[Dictionary] = [
 		"locked_to_car": false,
 		"position": Vector3(0.0, 12.0, 6.0),
 		"angle": -65.0,
-		"size": 23.0,
+		"size": 22.0,
 		"speed_zoom": true,
 		"high_speed_size": 36.0
 	},
@@ -43,7 +43,7 @@ var CAMERA_PRESETS: Array[Dictionary] = [
 		"locked_to_car": true,
 		"position": Vector3(0.0, 12.0, 6.0),
 		"angle": -65.0,
-		"size": 23.0,
+		"size": 22.0,
 		"speed_zoom": true,
 		"high_speed_size": 36.0
 	},

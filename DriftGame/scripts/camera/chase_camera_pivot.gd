@@ -9,7 +9,7 @@ extends Node3D
 @export_category("Drift Camera Tilt")
 
 @export var drift_tilt_enabled: bool = true
-@export var drift_tilt_angle: float = 4.0
+@export var drift_tilt_angle: float = 5.0
 @export var drift_tilt_speed: float = 1.5
 @export var drift_tilt_max_drift_angle: float = 60.0
 

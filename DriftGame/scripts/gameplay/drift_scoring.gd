@@ -12,6 +12,8 @@ signal score_banked(points: int)
 @onready var total_label: Label = $"../HUD/TotalScoreLabel"
 @onready var banked_score_label: Label = $"../HUD/BankedScoreLabel"
 @onready var skid_marks = $"../SkidMarks"
+@onready var track_direction = $"../TrackDirection"
+@onready var wrong_way_label: Label = $"../HUD/WrongWayLabel"
 
 var grass_area: Area3D = null
 var current_drift_score: float = 0.0
@@ -19,6 +21,8 @@ var total_score: int = 0
 
 @export var combo_window: float = 0.5
 var combo_timer: float = 0.0
+@export var minimum_combo_duration: float = 1.5
+var drift_duration: float = 0.0
 
 var combo_multiplier: int = 1
 var was_scoring: bool = false
@@ -39,9 +43,13 @@ func _physics_process(delta: float) -> void:
 	)
 	
 	var on_grass: bool = skid_marks.is_on_grass(car.global_position)
+	track_direction.update_direction(car, delta)
 
-	# Touching grass invalidates the current drift.
-	if on_grass:
+	var wrong_way: bool = track_direction.is_wrong_way()
+	wrong_way_label.visible = wrong_way
+
+	# Touching grass or driving the wrong way invalidates the current drift.
+	if on_grass or wrong_way:
 		if not drift_invalidated and current_drift_score > 0.0:
 			score_label.text = "%d" % roundi(current_drift_score)
 			score_label.add_theme_color_override("font_color", Color("#FF6666"))
@@ -55,7 +63,7 @@ func _physics_process(delta: float) -> void:
 
 	# Only allow scoring again after the car has returned to
 	# asphalt AND the previous drift has ended.
-	if not on_grass and car.drive_state != car.DriveState.DRIFT:
+	if not on_grass and not wrong_way and car.drive_state != car.DriveState.DRIFT:
 		drift_invalidated = false
 
 	if drift_invalidated:
@@ -70,7 +78,7 @@ func _physics_process(delta: float) -> void:
 			score_tween.tween_property(score_label, "scale", Vector2(1.2, 1.2), 0.12)
 			score_tween.tween_property(score_label, "scale", Vector2.ONE, 0.25)
 		# Increase the multiplier when a new drift links to the previous one.
-		if not was_scoring and current_drift_score > 0.0:
+		if not was_scoring and current_drift_score > 0.0 and drift_duration >= minimum_combo_duration:
 			combo_multiplier += 1
 
 			combo_label.pivot_offset = combo_label.size / 2.0
@@ -79,6 +87,10 @@ func _physics_process(delta: float) -> void:
 			combo_tween.tween_property(combo_label, "scale", Vector2(1.2, 1.2), 0.12)
 			combo_tween.tween_property(combo_label, "scale", Vector2.ONE, 0.25)
 		# A new drift continues the current combo.
+		if not was_scoring:
+			drift_duration = 0.0
+
+		drift_duration += delta
 		combo_timer = combo_window
 
 		var angle_multiplier: float = clampf(
@@ -161,6 +173,7 @@ func bank_current_drift() -> void:
 	current_drift_score = 0.0
 	combo_multiplier = 1
 	combo_timer = 0.0
+	drift_duration = 0.0
 
 	await get_tree().create_timer(1.5).timeout
 	banked_score_label.visible = false
