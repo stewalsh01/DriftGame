@@ -19,15 +19,33 @@
 [sub_resource type="BoxShape3D" id="BoxShape3D_jfo65"]
 size = Vector3(1.5, 1, 3.8)
 
-[sub_resource type="SystemFont" id="SystemFont_qd5k7"]
-font_names = PackedStringArray("Impact")
-font_weight = 800
-subpixel_positioning = 0
+[sub_resource type="FontVariation" id="FontVariation_u13wo"]
+variation_embolden = 1.5
+spacing_glyph = 5
+
+[sub_resource type="FontVariation" id="FontVariation_ly2x4"]
+base_font = SubResource("FontVariation_u13wo")
+variation_embolden = 1.5
+spacing_glyph = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_w2q3i"]
 content_margin_left = 50.0
 bg_color = Color(0.06666667, 0.09411765, 0.09019608, 0)
 border_color = Color(1, 0.83137256, 0.23137255, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ly2x4"]
+bg_color = Color(0, 0, 0, 0.8627451)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_u13wo"]
+bg_color = Color(1, 0.85490197, 0.21960784, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
 
 [node name="Game" type="Node3D" unique_id=307019888]
 script = ExtResource("1_qd5k7")
@@ -164,9 +182,12 @@ offset_top = 30.0
 offset_right = -808.0
 offset_bottom = 153.0
 grow_horizontal = 0
-theme_override_constants/outline_size = 6
-theme_override_fonts/font = SubResource("SystemFont_qd5k7")
-theme_override_font_sizes/font_size = 80
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7019608)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 2
+theme_override_fonts/font = SubResource("FontVariation_ly2x4")
+theme_override_font_sizes/font_size = 75
 text = "0"
 horizontal_alignment = 1
 
@@ -176,8 +197,13 @@ offset_left = 808.0
 offset_top = 115.0
 offset_right = 1112.0
 offset_bottom = 160.0
-theme_override_colors/font_color = Color(1, 0.8, 0.2, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(1, 0.85490197, 0.21960784, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7019608)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 30
 text = "x1 COMBO"
 horizontal_alignment = 1
 
@@ -367,6 +393,19 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 36
 text = "WRONG WAY"
 horizontal_alignment = 1
+
+[node name="ComboProgressBar" type="ProgressBar" parent="HUD" unique_id=1637678801]
+offset_left = 880.0
+offset_top = 160.0
+offset_right = 1040.0
+offset_bottom = 165.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_ly2x4")
+theme_override_styles/fill = SubResource("StyleBoxFlat_u13wo")
+max_value = 1.0
+step = 0.001
+value = 0.5
+show_percentage = false
 
 [node name="PauseLayer" type="CanvasLayer" parent="." unique_id=898370635]
 layer = 10

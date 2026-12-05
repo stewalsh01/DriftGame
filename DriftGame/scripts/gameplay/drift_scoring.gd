@@ -2,6 +2,11 @@ extends Node
 
 signal score_banked(points: int)
 
+const COLOR_NORMAL: Color = Color("#FFFFFF")
+const COLOR_DANGER: Color = Color("#FF9933")
+const COLOR_COMBO_ACTIVE: Color = Color("#FFDA38")
+const COLOR_SCORE_LOST: Color = Color("#FF6666")
+
 @export var minimum_speed: float = 3.0
 @export var minimum_drift_angle: float = 10.0
 @export var points_per_second: float = 100.0
@@ -14,6 +19,7 @@ signal score_banked(points: int)
 @onready var skid_marks = $"../SkidMarks"
 @onready var track_direction = $"../TrackDirection"
 @onready var wrong_way_label: Label = $"../HUD/WrongWayLabel"
+@onready var combo_progress_bar: ProgressBar = $"../HUD/ComboProgressBar"
 
 var grass_area: Area3D = null
 var current_drift_score: float = 0.0
@@ -21,7 +27,8 @@ var total_score: int = 0
 
 @export var combo_window: float = 0.5
 var combo_timer: float = 0.0
-@export var minimum_combo_duration: float = 1.5
+@export var minimum_combo_duration: float = 2.0
+@export var combo_duration_increment: float = 0.5
 var drift_duration: float = 0.0
 
 var combo_multiplier: int = 1
@@ -29,6 +36,7 @@ var was_scoring: bool = false
 
 var drift_invalidated: bool = false
 var lost_score_timer: float = 0.0
+var combo_pulse_time: float = 0.0
 
 func _physics_process(delta: float) -> void:
 	var speed: float = car.get_horizontal_velocity().length()
@@ -78,7 +86,7 @@ func _physics_process(delta: float) -> void:
 			score_tween.tween_property(score_label, "scale", Vector2(1.2, 1.2), 0.12)
 			score_tween.tween_property(score_label, "scale", Vector2.ONE, 0.25)
 		# Increase the multiplier when a new drift links to the previous one.
-		if not was_scoring and current_drift_score > 0.0 and drift_duration >= minimum_combo_duration:
+		if not was_scoring and current_drift_score > 0.0 and drift_duration >= get_required_combo_duration():
 			combo_multiplier += 1
 
 			combo_label.pivot_offset = combo_label.size / 2.0
@@ -126,20 +134,61 @@ func _physics_process(delta: float) -> void:
 		
 	if lost_score_timer > 0.0:
 		lost_score_timer = maxf(lost_score_timer - delta, 0.0)
-		score_label.visible = true
 
-		if lost_score_timer == 0.0:
-			score_label.remove_theme_color_override("font_color")
-			score_label.visible = false
+		score_label.visible = lost_score_timer > 0.0
+		combo_label.visible = lost_score_timer > 0.0
+
+		score_label.add_theme_color_override("font_color", COLOR_SCORE_LOST)
+		combo_label.add_theme_color_override("font_color", COLOR_SCORE_LOST)
+
+		combo_label.text = "SCORE LOST"
+
 	else:
+		var has_score: bool = current_drift_score > 0.0
+		var display_color: Color = COLOR_NORMAL
+
 		score_label.text = "%d" % roundi(current_drift_score)
-		score_label.visible = current_drift_score > 0.0
-	
-	combo_label.text = "×%d COMBO" % combo_multiplier
-	combo_label.visible = (
+		score_label.visible = has_score
+		combo_label.visible = has_score
+
+		if combo_multiplier >= 2:
+			display_color = COLOR_COMBO_ACTIVE
+			combo_label.text = "×%d COMBO" % combo_multiplier
+		else:
+			combo_label.text = "COMBO"
+
+		score_label.add_theme_color_override("font_color", display_color)
+		combo_label.add_theme_color_override("font_color", display_color)
+		
+	# Combo readiness indicator
+	combo_progress_bar.visible = (
 		current_drift_score > 0.0
-		and combo_multiplier >= 2
+		and lost_score_timer <= 0.0
+		and not drift_invalidated
 	)
+
+	combo_progress_bar.value = clampf(
+		drift_duration / maxf(get_required_combo_duration(), 0.001),
+		0.0,
+		1.0
+	)
+
+	if combo_progress_bar.value >= 1.0 and combo_progress_bar.visible:
+		combo_pulse_time += delta
+
+		var brightness: float = 1.0 + (
+			sin(combo_pulse_time * 6.0) * 0.5 + 0.5
+		) * 0.5
+
+		combo_progress_bar.modulate = Color(
+			brightness,
+			brightness,
+			brightness,
+			1.0
+		)
+	else:
+		combo_pulse_time = 0.0
+		combo_progress_bar.modulate = Color(1.0, 1.0, 1.0, 0.5)
 	total_label.text = "TOTAL: %d" % total_score
 	was_scoring = is_scoring
 
@@ -178,3 +227,9 @@ func bank_current_drift() -> void:
 	await get_tree().create_timer(1.5).timeout
 	banked_score_label.visible = false
 	total_label.remove_theme_color_override("font_color")
+
+
+func get_required_combo_duration() -> float:
+	return minimum_combo_duration + (
+		(combo_multiplier - 1) * combo_duration_increment
+	)
