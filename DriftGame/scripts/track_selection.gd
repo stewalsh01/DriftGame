@@ -7,7 +7,7 @@ signal track_selected(track_scene: PackedScene)
 const TRACKS = [
 	{
 		"name": "DEMO TRACK",
-		"scene": preload("res://DriftGame/scenes/location_demo_track.tscn"),
+		"scene": preload("res://DriftGame/scenes/location_ravenhill_circuit.tscn"),
 		"texture": preload("res://DriftGame/assets/menu/tracks/demo_track.png")
 	},
 	{

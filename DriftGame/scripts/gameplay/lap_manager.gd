@@ -15,6 +15,7 @@ var lap_time: float = 0.0
 var lap_running: bool = false
 var lap_drift_score: int = 0
 var best_lap_score: int = 0
+var track_id: String = ""
 
 
 func _on_car_crossed() -> void:
@@ -30,6 +31,11 @@ func _on_car_crossed() -> void:
 		if lap_drift_score > best_lap_score:
 			best_lap_score = lap_drift_score
 			best_lap_score_label.text = "%d" % best_lap_score
+
+			SaveManager.update_best_lap_score(
+				track_id,
+				best_lap_score
+			)
 
 		current_lap += 1
 		lap_drift_score = 0
@@ -82,3 +88,10 @@ func _on_score_banked(points: int) -> void:
 	lap_drift_score_label.add_theme_color_override(
 		"font_color", Color("#FFDA38")
 	)
+
+
+func initialize_track(id: String) -> void:
+	track_id = id
+
+	best_lap_score = SaveManager.get_best_lap_score(track_id)
+	best_lap_score_label.text = "%d" % best_lap_score

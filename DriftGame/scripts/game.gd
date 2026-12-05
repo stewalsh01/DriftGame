@@ -10,6 +10,10 @@ func _ready() -> void:
 	var selected_location: Node3D = LocationSelection.selected_location.instantiate()
 	selected_location.name = "Location"
 	add_child(selected_location)
+	if "track_id" in selected_location:
+		$LapManager.initialize_track(selected_location.track_id)
+	else:
+		push_warning("Location has no track ID. Score saving disabled.")
 
 	$TimeOfDayManager.apply_time_of_day(
 			selected_location,

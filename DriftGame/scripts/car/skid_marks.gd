@@ -44,7 +44,7 @@ var darkness_steps: int = 8
 
 @export_category("Performance")
 @export_range(1, 20000, 1)
-var max_marks: int = 5000
+var max_marks: int = 7500
 
 @export_category("References")
 @export var car_path: NodePath

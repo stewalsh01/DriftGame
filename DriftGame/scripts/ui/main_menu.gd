@@ -109,7 +109,7 @@ func _on_demo_track_button_pressed() -> void:
 	await _play_select_sound()
 
 	LocationSelection.selected_location = preload(
-		"res://DriftGame/scenes/location_demo_track.tscn"
+		"res://DriftGame/scenes/location_ravenhill_circuit.tscn"
 	)
 	get_tree().change_scene_to_file("res://DriftGame/scenes/game.tscn")
 
