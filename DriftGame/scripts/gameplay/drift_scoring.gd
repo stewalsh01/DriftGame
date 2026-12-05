@@ -2,35 +2,65 @@ extends Node
 
 signal score_banked(points: int)
 
+# ================================================================
+# CONSTANTS
+# ================================================================
+
 const COLOR_NORMAL: Color = Color("#FFFFFF")
 const COLOR_DANGER: Color = Color("#FF9933")
 const COLOR_COMBO_ACTIVE: Color = Color("#FFDA38")
 const COLOR_SCORE_LOST: Color = Color("#FF6666")
+const COLOR_RISK_REWARD: Color = Color("#55FF66")
 
+# ================================================================
+# EXPORTS
+# ================================================================
+
+@export_category("Drift Scoring")
 @export var minimum_speed: float = 3.0
 @export var minimum_drift_angle: float = 10.0
 @export var points_per_second: float = 100.0
+
+@export_category("Combo")
+@export var combo_window: float = 0.5
+@export var minimum_combo_duration: float = 2.0
+@export var combo_duration_increment: float = 0.5
+
+@export_category("Risk Bonus")
+@export var risk_bonus_points: int = 250
+@export var minimum_risk_duration: float = 0.5
+@export var risk_bonus_cooldown: float = 3.0
+
+# ================================================================
+# NODE REFERENCES
+# ================================================================
 
 @onready var car: CharacterBody3D = $"../Car"
 @onready var score_label: Label = $"../HUD/DriftScoreLabel"
 @onready var combo_label: Label = $"../HUD/ComboLabel"
 @onready var total_label: Label = $"../HUD/TotalScoreLabel"
 @onready var banked_score_label: Label = $"../HUD/BankedScoreLabel"
+
 @onready var skid_marks = $"../SkidMarks"
 @onready var track_direction = $"../TrackDirection"
+
 @onready var wrong_way_label: Label = $"../HUD/WrongWayLabel"
 @onready var combo_progress_bar: ProgressBar = $"../HUD/ComboProgressBar"
 
+@onready var risk_bonus_label: Label = $"../HUD/RiskBonusLabel"
+@onready var risk_bonus_start_position: Vector2 = risk_bonus_label.position
+
+# ================================================================
+# STATE
+# ================================================================
+
 var grass_area: Area3D = null
+
 var current_drift_score: float = 0.0
 var total_score: int = 0
 
-@export var combo_window: float = 0.5
 var combo_timer: float = 0.0
-@export var minimum_combo_duration: float = 2.0
-@export var combo_duration_increment: float = 0.5
 var drift_duration: float = 0.0
-
 var combo_multiplier: int = 1
 var was_scoring: bool = false
 
@@ -38,8 +68,18 @@ var drift_invalidated: bool = false
 var lost_score_timer: float = 0.0
 var combo_pulse_time: float = 0.0
 
+var risk_duration: float = 0.0
+var risk_cooldown_timer: float = 0.0
+var pending_risk_bonus: int = 0
+var risk_bonus_tween: Tween
+
+# ================================================================
+# DRIFT SCORING
+# ================================================================
+
 func _physics_process(delta: float) -> void:
 	var speed: float = car.get_horizontal_velocity().length()
+
 	var drift_angle: float = absf(
 		car.get_drift_angle(car.get_horizontal_velocity())
 	)
@@ -49,18 +89,30 @@ func _physics_process(delta: float) -> void:
 		and speed >= minimum_speed
 		and drift_angle >= minimum_drift_angle
 	)
-	
-	var on_grass: bool = skid_marks.is_on_grass(car.global_position)
+
+	var on_grass: bool = skid_marks.is_on_grass(
+		car.global_position
+	)
+
+	var in_danger_zone: bool = skid_marks.is_in_danger_zone(
+		car.global_position
+	)
+
 	track_direction.update_direction(car, delta)
 
 	var wrong_way: bool = track_direction.is_wrong_way()
 	wrong_way_label.visible = wrong_way
 
-	# Touching grass or driving the wrong way invalidates the current drift.
+	# Touching grass or driving the wrong way
+	# invalidates the current drift.
 	if on_grass or wrong_way:
 		if not drift_invalidated and current_drift_score > 0.0:
 			score_label.text = "%d" % roundi(current_drift_score)
-			score_label.add_theme_color_override("font_color", Color("#FF6666"))
+
+			score_label.add_theme_color_override(
+				"font_color", COLOR_SCORE_LOST
+			)
+
 			score_label.visible = true
 			lost_score_timer = 1.0
 
@@ -69,13 +121,16 @@ func _physics_process(delta: float) -> void:
 		combo_multiplier = 1
 		combo_timer = 0.0
 
-	# Only allow scoring again after the car has returned to
-	# asphalt AND the previous drift has ended.
+	# Only allow scoring again after the car has returned
+	# to asphalt and the previous drift has ended.
 	if not on_grass and not wrong_way and car.drive_state != car.DriveState.DRIFT:
 		drift_invalidated = false
 
 	if drift_invalidated:
 		is_scoring = false
+
+	# Update the accumulating risk bonus.
+	update_risk_bonus(delta, is_scoring, in_danger_zone)
 
 	if is_scoring:
 		if current_drift_score == 0.0:
@@ -83,17 +138,32 @@ func _physics_process(delta: float) -> void:
 			score_label.scale = Vector2.ONE
 
 			var score_tween: Tween = create_tween()
-			score_tween.tween_property(score_label, "scale", Vector2(1.2, 1.2), 0.12)
-			score_tween.tween_property(score_label, "scale", Vector2.ONE, 0.25)
-		# Increase the multiplier when a new drift links to the previous one.
+
+			score_tween.tween_property(
+				score_label, "scale", Vector2(1.2, 1.2), 0.12
+			)
+
+			score_tween.tween_property(
+				score_label, "scale", Vector2.ONE, 0.25
+			)
+
+		# Increase the multiplier when a new drift
+		# links to a qualifying previous drift.
 		if not was_scoring and current_drift_score > 0.0 and drift_duration >= get_required_combo_duration():
 			combo_multiplier += 1
 
 			combo_label.pivot_offset = combo_label.size / 2.0
 
 			var combo_tween: Tween = create_tween()
-			combo_tween.tween_property(combo_label, "scale", Vector2(1.2, 1.2), 0.12)
-			combo_tween.tween_property(combo_label, "scale", Vector2.ONE, 0.25)
+
+			combo_tween.tween_property(
+				combo_label, "scale", Vector2(1.2, 1.2), 0.12
+			)
+
+			combo_tween.tween_property(
+				combo_label, "scale", Vector2.ONE, 0.25
+			)
+
 		# A new drift continues the current combo.
 		if not was_scoring:
 			drift_duration = 0.0
@@ -119,27 +189,24 @@ func _physics_process(delta: float) -> void:
 
 		if combo_timer <= 0.0:
 			bank_current_drift()
-			total_label.pivot_offset = Vector2(0, total_label.size.y)
 
-			var pop_tween: Tween = create_tween()
-			pop_tween.tween_property(total_label, "scale", Vector2(1.2, 1.2), 0.12)
-			pop_tween.tween_property(total_label, "scale", Vector2.ONE, 0.25)
+	# ============================================================
+	# SCORE DISPLAY
+	# ============================================================
 
-			current_drift_score = 0.0
-			combo_multiplier = 1
-
-			await get_tree().create_timer(1.5).timeout
-			banked_score_label.visible = false
-			total_label.remove_theme_color_override("font_color")
-		
 	if lost_score_timer > 0.0:
 		lost_score_timer = maxf(lost_score_timer - delta, 0.0)
 
 		score_label.visible = lost_score_timer > 0.0
 		combo_label.visible = lost_score_timer > 0.0
 
-		score_label.add_theme_color_override("font_color", COLOR_SCORE_LOST)
-		combo_label.add_theme_color_override("font_color", COLOR_SCORE_LOST)
+		score_label.add_theme_color_override(
+			"font_color", COLOR_SCORE_LOST
+		)
+
+		combo_label.add_theme_color_override(
+			"font_color", COLOR_SCORE_LOST
+		)
 
 		combo_label.text = "SCORE LOST"
 
@@ -157,10 +224,22 @@ func _physics_process(delta: float) -> void:
 		else:
 			combo_label.text = "COMBO"
 
-		score_label.add_theme_color_override("font_color", display_color)
-		combo_label.add_theme_color_override("font_color", display_color)
-		
-	# Combo readiness indicator
+		# Danger overrides normal and combo colours.
+		if in_danger_zone:
+			display_color = COLOR_DANGER
+
+		score_label.add_theme_color_override(
+			"font_color", display_color
+		)
+
+		combo_label.add_theme_color_override(
+			"font_color", display_color
+		)
+
+	# ============================================================
+	# COMBO READINESS INDICATOR
+	# ============================================================
+
 	combo_progress_bar.visible = (
 		current_drift_score > 0.0
 		and lost_score_timer <= 0.0
@@ -188,9 +267,18 @@ func _physics_process(delta: float) -> void:
 		)
 	else:
 		combo_pulse_time = 0.0
-		combo_progress_bar.modulate = Color(1.0, 1.0, 1.0, 0.5)
+
+		combo_progress_bar.modulate = Color(
+			1.0, 1.0, 1.0, 0.5
+		)
+
 	total_label.text = "TOTAL: %d" % total_score
 	was_scoring = is_scoring
+
+
+# ================================================================
+# SCORE BANKING
+# ================================================================
 
 func bank_current_drift() -> void:
 	if current_drift_score <= 0.0 or drift_invalidated:
@@ -207,29 +295,164 @@ func bank_current_drift() -> void:
 	banked_score_label.visible = false
 
 	total_label.add_theme_color_override(
-		"font_color", Color("#55ff66")
+		"font_color", COLOR_RISK_REWARD
 	)
-	total_label.pivot_offset = Vector2(0, total_label.size.y)
+
+	total_label.pivot_offset = Vector2(
+		0, total_label.size.y
+	)
 
 	var pop_tween: Tween = create_tween()
+
 	pop_tween.tween_property(
 		total_label, "scale", Vector2(1.2, 1.2), 0.12
 	)
+
 	pop_tween.tween_property(
 		total_label, "scale", Vector2.ONE, 0.25
 	)
 
+	# Reset the current drift.
 	current_drift_score = 0.0
 	combo_multiplier = 1
 	combo_timer = 0.0
 	drift_duration = 0.0
 
+	cancel_risk_bonus()
+
 	await get_tree().create_timer(1.5).timeout
+
 	banked_score_label.visible = false
 	total_label.remove_theme_color_override("font_color")
 
+
+# ================================================================
+# COMBO QUALIFICATION
+# ================================================================
 
 func get_required_combo_duration() -> float:
 	return minimum_combo_duration + (
 		(combo_multiplier - 1) * combo_duration_increment
 	)
+
+
+# ================================================================
+# RISK BONUS
+# ================================================================
+
+func update_risk_bonus(
+	delta: float,
+	is_scoring: bool,
+	in_danger_zone: bool
+) -> void:
+	risk_cooldown_timer = maxf(
+		risk_cooldown_timer - delta,
+		0.0
+	)
+
+	# Losing or ending the drift cancels the pending bonus.
+	if drift_invalidated or not is_scoring:
+		cancel_risk_bonus()
+		return
+
+	if in_danger_zone:
+		if risk_cooldown_timer > 0.0:
+			return
+
+		risk_duration += delta
+
+		# Increase the bonus every qualifying interval.
+		var bonus_steps: int = floori(
+			risk_duration / maxf(minimum_risk_duration, 0.001)
+		)
+
+		var new_bonus: int = bonus_steps * risk_bonus_points
+
+		if new_bonus > pending_risk_bonus:
+			pending_risk_bonus = new_bonus
+			show_pending_risk_bonus()
+
+	else:
+		# Successfully returned to the safe zone.
+		if pending_risk_bonus > 0:
+			current_drift_score += pending_risk_bonus
+
+			risk_cooldown_timer = risk_bonus_cooldown
+
+			show_risk_bonus(pending_risk_bonus)
+
+		risk_duration = 0.0
+		pending_risk_bonus = 0
+
+
+# ================================================================
+# PENDING RISK BONUS DISPLAY
+# ================================================================
+
+func show_pending_risk_bonus() -> void:
+	if risk_bonus_tween != null:
+		risk_bonus_tween.kill()
+
+	risk_bonus_label.position = risk_bonus_start_position
+	risk_bonus_label.modulate = Color.WHITE
+
+	risk_bonus_label.add_theme_color_override(
+		"font_color", COLOR_DANGER
+	)
+
+	risk_bonus_label.text = "+%d RISK BONUS" % pending_risk_bonus
+	risk_bonus_label.visible = true
+
+
+# ================================================================
+# SUCCESSFUL RISK BONUS ANIMATION
+# ================================================================
+
+func show_risk_bonus(bonus: int) -> void:
+	if risk_bonus_tween != null:
+		risk_bonus_tween.kill()
+
+	risk_bonus_label.text = "+%d RISK BONUS" % bonus
+	risk_bonus_label.position = risk_bonus_start_position
+	risk_bonus_label.modulate = Color.WHITE
+
+	risk_bonus_label.add_theme_color_override(
+		"font_color", COLOR_RISK_REWARD
+	)
+
+	risk_bonus_label.visible = true
+
+	risk_bonus_tween = create_tween()
+	risk_bonus_tween.set_parallel(true)
+
+	# Float upwards.
+	risk_bonus_tween.tween_property(
+		risk_bonus_label,
+		"position:y",
+		risk_bonus_start_position.y - 35.0,
+		1.5
+	)
+
+	# Fade out.
+	risk_bonus_tween.tween_property(
+		risk_bonus_label,
+		"modulate:a",
+		0.0,
+		0.6
+	).set_delay(0.9)
+
+	risk_bonus_tween.chain().tween_callback(
+		risk_bonus_label.hide
+	)
+
+
+# ================================================================
+# CANCEL PENDING RISK BONUS
+# ================================================================
+
+func cancel_risk_bonus() -> void:
+	if pending_risk_bonus > 0:
+		risk_bonus_label.hide()
+
+	risk_duration = 0.0
+	pending_risk_bonus = 0

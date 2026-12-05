@@ -54,6 +54,7 @@ var max_marks: int = 5000
 # ================================================================
 
 @onready var car: CollisionObject3D = get_node(car_path) as CollisionObject3D if has_node(car_path) else null
+@export var road_danger_margin: float = 2.0
 
 # ================================================================
 # STATE
@@ -122,6 +123,61 @@ func is_inside_grass_area(world_position: Vector3) -> bool:
 
 	return distance_from_center <= cylinder.radius
 
+
+func is_in_danger_zone(world_position: Vector3) -> bool:
+	if road_path != null:
+		var curve = road_path.curve
+
+		if curve == null:
+			return false
+
+		var local_position = road_path.to_local(world_position)
+		var closest_offset = curve.get_closest_offset(local_position)
+		var closest_point = curve.sample_baked(closest_offset)
+
+		var distance_from_road = Vector2(
+			local_position.x - closest_point.x,
+			local_position.z - closest_point.z
+		).length()
+
+		var current_width = road_width
+
+		if road_mesh != null:
+			current_width = road_mesh.get_width_at_distance(
+				curve, closest_offset
+			)
+
+		var road_edge = current_width * ROAD_EDGE_THRESHOLD
+		var danger_start = maxf(road_edge - road_danger_margin, 0.0)
+
+		return (
+			distance_from_road >= danger_start
+			and distance_from_road <= road_edge
+		)
+
+	if grass_area != null:
+		var shape = grass_area.get_node_or_null("CollisionShape3D")
+
+		if shape == null:
+			return false
+
+		var cylinder = shape.shape as CylinderShape3D
+
+		if cylinder == null:
+			return false
+
+		var local_position = grass_area.to_local(world_position)
+		var distance_from_center = Vector2(
+			local_position.x,
+			local_position.z
+		).length()
+
+		return (
+			distance_from_center > cylinder.radius
+			and distance_from_center <= cylinder.radius + road_danger_margin
+		)
+
+	return false
 # ================================================================
 # MATERIAL CREATION
 # ================================================================
