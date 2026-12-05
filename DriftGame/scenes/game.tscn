@@ -146,6 +146,7 @@ redline_glow_strength = 0.2
 glow_width = 9.0
 
 [node name="TotalScoreLabel" type="Label" parent="HUD" unique_id=1234119371]
+visible = false
 offset_left = 30.0
 offset_top = 945.0
 offset_right = 148.0
@@ -190,33 +191,9 @@ theme_override_colors/font_color = Color(0.33333334, 1, 0.4, 1)
 theme_override_font_sizes/font_size = 64
 text = "+3000"
 
-[node name="LapDriftScoreLabel" type="Label" parent="HUD" unique_id=42032712]
-offset_left = 30.0
-offset_top = 945.0
-offset_right = 208.0
-offset_bottom = 984.0
-theme_override_font_sizes/font_size = 28
-text = "LAP SCORE: 0"
-
-[node name="BestLapScoreLabel" type="Label" parent="HUD" unique_id=1354590917]
-offset_left = 1580.0
-offset_top = 30.0
-offset_right = 1830.0
-offset_bottom = 69.0
-theme_override_font_sizes/font_size = 28
-text = "BEST LAP SCORE: 0"
-
-[node name="LastLapScoreLabel" type="Label" parent="HUD" unique_id=314111043]
-offset_left = 1580.0
-offset_top = 70.0
-offset_right = 1830.0
-offset_bottom = 109.0
-theme_override_font_sizes/font_size = 28
-text = "LAST LAP SCORE: 0"
-
 [node name="LapInfoBackground" type="Polygon2D" parent="HUD" unique_id=1124842733]
 position = Vector2(20, 20)
-color = Color(0.06666667, 0.09411765, 0.09019608, 1)
+color = Color(0.06666667, 0.09411765, 0.09019608, 0.8627451)
 polygon = PackedVector2Array(20, 0, 380, 0, 355, 90, 0, 90)
 
 [node name="LapInfoAccent" type="Polygon2D" parent="HUD" unique_id=1805456418]
@@ -272,6 +249,90 @@ layout_mode = 2
 size_flags_vertical = 8
 theme_override_font_sizes/font_size = 40
 text = "00:00.00"
+
+[node name="ScoreInfoBackground" type="Polygon2D" parent="HUD" unique_id=1135368871]
+position = Vector2(1340, 20)
+color = Color(0.06666667, 0.09411765, 0.09019608, 0.8627451)
+polygon = PackedVector2Array(20, 0, 560, 0, 535, 90, 0, 90)
+
+[node name="ScoreInfoAccent" type="Polygon2D" parent="HUD" unique_id=1639752281]
+position = Vector2(1340, 20)
+color = Color(1, 0.83137256, 0.23137255, 1)
+polygon = PackedVector2Array(20, 0, 25, 0, 5, 90, 0, 90)
+
+[node name="ScoreInfoPanel" type="PanelContainer" parent="HUD" unique_id=909401363]
+offset_left = 1340.0
+offset_top = 20.0
+offset_right = 1880.0
+offset_bottom = 124.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_w2q3i")
+
+[node name="ScoreInfoRow" type="HBoxContainer" parent="HUD/ScoreInfoPanel" unique_id=911764425]
+layout_mode = 2
+theme_override_constants/separation = 30
+
+[node name="CurrentScoreSection" type="VBoxContainer" parent="HUD/ScoreInfoPanel/ScoreInfoRow" unique_id=389297425]
+layout_mode = 2
+
+[node name="CurrentScoreHeading" type="Label" parent="HUD/ScoreInfoPanel/ScoreInfoRow/CurrentScoreSection" unique_id=1839151383]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "LAP SCORE"
+horizontal_alignment = 1
+
+[node name="CurrentScoreValue" type="Label" parent="HUD/ScoreInfoPanel/ScoreInfoRow/CurrentScoreSection" unique_id=1328157022]
+layout_mode = 2
+offset_transform_enabled = true
+offset_transform_position = Vector2(0, -10)
+theme_override_colors/font_color = Color(1, 0.83137256, 0.23137255, 1)
+theme_override_constants/line_spacing = 3
+theme_override_font_sizes/font_size = 46
+text = "0"
+horizontal_alignment = 1
+
+[node name="Divider" type="ColorRect" parent="HUD/ScoreInfoPanel/ScoreInfoRow" unique_id=146448122]
+custom_minimum_size = Vector2(2, 50)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="LastScoreSection" type="VBoxContainer" parent="HUD/ScoreInfoPanel/ScoreInfoRow" unique_id=1897566165]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LastScoreHeading" type="Label" parent="HUD/ScoreInfoPanel/ScoreInfoRow/LastScoreSection" unique_id=2083684457]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "LAST LAP"
+horizontal_alignment = 1
+
+[node name="LastScoreValue" type="Label" parent="HUD/ScoreInfoPanel/ScoreInfoRow/LastScoreSection" unique_id=237800159]
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_font_sizes/font_size = 36
+text = "0"
+horizontal_alignment = 1
+
+[node name="Divider2" type="ColorRect" parent="HUD/ScoreInfoPanel/ScoreInfoRow" unique_id=680920931]
+custom_minimum_size = Vector2(2, 50)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="BestScoreSection" type="VBoxContainer" parent="HUD/ScoreInfoPanel/ScoreInfoRow" unique_id=862149193]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BestScoreHeading" type="Label" parent="HUD/ScoreInfoPanel/ScoreInfoRow/BestScoreSection" unique_id=991803136]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "BEST LAP"
+horizontal_alignment = 1
+
+[node name="BestScoreValue" type="Label" parent="HUD/ScoreInfoPanel/ScoreInfoRow/BestScoreSection" unique_id=1726586360]
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_font_sizes/font_size = 36
+text = "0"
+horizontal_alignment = 1
 
 [node name="SpeedometerLabel" type="Label" parent="HUD" unique_id=919227234]
 offset_left = 1510.0

@@ -2,17 +2,20 @@ extends Node3D
 
 @onready var lap_label: Label = $"../HUD/LapInfoPanel/LapInfoRow/LapSection/LapLabel"
 @onready var lap_timer_label: Label = $"../HUD/LapInfoPanel/LapInfoRow/TimeSection/LapTimerLabel"
-@onready var lap_drift_score_label: Label = $"../HUD/LapDriftScoreLabel"
+
+@onready var lap_drift_score_label: Label = $"../HUD/ScoreInfoPanel/ScoreInfoRow/CurrentScoreSection/CurrentScoreValue"
+@onready var last_lap_score_label: Label = $"../HUD/ScoreInfoPanel/ScoreInfoRow/LastScoreSection/LastScoreValue"
+@onready var best_lap_score_label: Label = $"../HUD/ScoreInfoPanel/ScoreInfoRow/BestScoreSection/BestScoreValue"
+
 @onready var total_score_label: Label = $"../HUD/TotalScoreLabel"
 @onready var drift_scoring = $"../DriftScoring"
-@onready var best_lap_score_label: Label = $"../HUD/BestLapScoreLabel"
-@onready var last_lap_score_label: Label = $"../HUD/LastLapScoreLabel"
 
 var current_lap: int = 0
 var lap_time: float = 0.0
 var lap_running: bool = false
 var lap_drift_score: int = 0
 var best_lap_score: int = 0
+
 
 func _on_car_crossed() -> void:
 	if not lap_running:
@@ -22,18 +25,19 @@ func _on_car_crossed() -> void:
 	else:
 		drift_scoring.bank_current_drift()
 
-		last_lap_score_label.text = "LAST LAP SCORE: %d" % lap_drift_score
+		last_lap_score_label.text = "%d" % lap_drift_score
 
 		if lap_drift_score > best_lap_score:
 			best_lap_score = lap_drift_score
-			best_lap_score_label.text = "BEST LAP SCORE: %d" % best_lap_score
+			best_lap_score_label.text = "%d" % best_lap_score
 
 		current_lap += 1
 		lap_drift_score = 0
-		lap_drift_score_label.text = "LAP SCORE: 0"
+		lap_drift_score_label.text = "0"
 		lap_time = 0.0
-	
+
 	lap_label.text = "%d" % current_lap
+
 
 func _physics_process(delta: float) -> void:
 	if lap_running:
@@ -48,21 +52,21 @@ func _physics_process(delta: float) -> void:
 		seconds,
 		hundredths
 	]
-	
+
+
 func _on_score_banked(points: int) -> void:
 	if not lap_running:
 		return
 
 	lap_drift_score += points
-	lap_drift_score_label.text = "LAP SCORE: %d" % lap_drift_score
+	lap_drift_score_label.text = "%d" % lap_drift_score
 
 	lap_drift_score_label.add_theme_color_override(
 		"font_color", Color("#55ff66")
 	)
 
-	lap_drift_score_label.pivot_offset = Vector2(
-		0,
-		lap_drift_score_label.size.y
+	lap_drift_score_label.pivot_offset = (
+		lap_drift_score_label.size / 2.0
 	)
 
 	var pop_tween: Tween = create_tween()
@@ -74,4 +78,7 @@ func _on_score_banked(points: int) -> void:
 	)
 
 	await get_tree().create_timer(1.5).timeout
-	lap_drift_score_label.remove_theme_color_override("font_color")
+
+	lap_drift_score_label.add_theme_color_override(
+		"font_color", Color("#FFDA38")
+	)

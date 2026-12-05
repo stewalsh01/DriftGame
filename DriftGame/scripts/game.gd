@@ -42,16 +42,18 @@ func _ready() -> void:
 
 	var is_track_mode: bool = start_finish_line != null
 
+	# Lap and time panel
 	$HUD/LapInfoPanel.visible = is_track_mode
 	$HUD/LapInfoBackground.visible = is_track_mode
 	$HUD/LapInfoAccent.visible = is_track_mode
-	$HUD/LapDriftScoreLabel.visible = is_track_mode
-	$HUD/BestLapScoreLabel.visible = is_track_mode
-	$HUD/LastLapScoreLabel.visible = is_track_mode
 
+	# Lap score panel
+	$HUD/ScoreInfoPanel.visible = is_track_mode
+	$HUD/ScoreInfoBackground.visible = is_track_mode
+	$HUD/ScoreInfoAccent.visible = is_track_mode
+
+	# Free drift score
 	$HUD/TotalScoreLabel.visible = not is_track_mode
-	$HUD/LapInfoPanel.visible = is_track_mode
-	$HUD/LapDriftScoreLabel.visible = is_track_mode
 
 	if start_finish_line != null:
 		start_finish_line.car_crossed.connect(

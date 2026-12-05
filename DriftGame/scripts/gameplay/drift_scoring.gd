@@ -155,7 +155,7 @@ func bank_current_drift() -> void:
 	score_banked.emit(final_score)
 
 	banked_score_label.text = "+%d" % final_score
-	banked_score_label.visible = true
+	banked_score_label.visible = false
 
 	total_label.add_theme_color_override(
 		"font_color", Color("#55ff66")
