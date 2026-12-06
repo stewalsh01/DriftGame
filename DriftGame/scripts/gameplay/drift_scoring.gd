@@ -35,6 +35,11 @@ const COLOR_RISK_REWARD: Color = Color("#55FF66")
 @export_range(0.0, 1.0, 0.01)
 var risk_bonus_threshold: float = 0.30
 
+@export_category("Score Loss Animation")
+@export var score_loss_duration: float = 1.2
+@export var score_loss_fall_distance: float = 100.0
+@export var score_loss_scatter_distance: float = 80.0
+
 # ================================================================
 # NODE REFERENCES
 # ================================================================
@@ -54,6 +59,7 @@ var risk_bonus_threshold: float = 0.30
 @onready var risk_bonus_label: Label = $"../HUD/RiskBonusLabel"
 @onready var risk_bonus_start_position: Vector2 = risk_bonus_label.position
 
+@onready var score_start_position: Vector2 = score_label.position
 # ================================================================
 # STATE
 # ================================================================
@@ -77,6 +83,8 @@ var risk_cooldown_timer: float = 0.0
 var pending_risk_bonus: int = 0
 var risk_bonus_tween: Tween
 
+var score_loss_tween: Tween
+var shattered_digits: Array[Label] = []
 # ================================================================
 # DRIFT SCORING
 # ================================================================
@@ -123,7 +131,8 @@ func _physics_process(delta: float) -> void:
 			)
 
 			score_label.visible = true
-			lost_score_timer = 1.0
+			lost_score_timer = score_loss_duration
+			animate_score_loss()
 
 		drift_invalidated = true
 		current_drift_score = 0.0
@@ -220,6 +229,9 @@ func _physics_process(delta: float) -> void:
 		combo_label.text = "SCORE LOST"
 
 	else:
+		if score_loss_tween != null:
+			clear_score_loss_animation()
+
 		var has_score: bool = current_drift_score > 0.0
 
 		var display_color: Color = get_drift_score_color(risk_level)
@@ -316,6 +328,129 @@ func get_drift_score_color(risk_level: float) -> Color:
 		(risk_level - 0.85) / 0.15
 	)
 
+
+func animate_score_loss() -> void:
+	clear_score_loss_animation()
+
+	score_label.position = score_start_position
+	score_label.modulate = Color.WHITE
+	combo_label.modulate = Color.WHITE
+
+	var score_text: String = score_label.text
+	var font: Font = score_label.get_theme_font("font")
+	var font_size: int = score_label.get_theme_font_size("font_size")
+
+	var total_width: float = font.get_string_size(
+		score_text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		font_size
+	).x
+
+	var start_x: float = (
+		score_label.size.x - total_width
+	) / 2.0
+
+	var digit_x: float = start_x
+
+	score_loss_tween = create_tween()
+	score_loss_tween.set_parallel(true)
+
+	var hold_duration: float = score_loss_duration * 0.15
+	var shatter_duration: float = score_loss_duration - hold_duration
+
+	for i in range(score_text.length()):
+		var digit_text: String = score_text.substr(i, 1)
+		var digit: Label = score_label.duplicate() as Label
+
+		digit.text = digit_text
+		digit.visible = true
+		digit.modulate = Color.WHITE
+		digit.scale = Vector2.ONE
+		digit.rotation = 0.0
+		digit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var digit_width: float = font.get_string_size(
+			digit_text,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			font_size
+		).x
+
+		score_label.get_parent().add_child(digit)
+
+		digit.size = Vector2(
+			digit_width,
+			score_label.size.y
+		)
+
+		digit.position = score_start_position + Vector2(
+			digit_x,
+			0.0
+		)
+
+		digit.pivot_offset = digit.size / 2.0
+
+		shattered_digits.append(digit)
+
+		var spread: float = (
+			float(i) - float(score_text.length() - 1) / 2.0
+		)
+
+		var scatter: Vector2 = Vector2(
+			spread * score_loss_scatter_distance,
+			score_loss_fall_distance * randf_range(0.7, 1.3)
+		)
+
+		score_loss_tween.tween_property(
+			digit,
+			"position",
+			digit.position + scatter,
+			shatter_duration
+		).set_delay(hold_duration).set_trans(
+			Tween.TRANS_QUAD
+		).set_ease(Tween.EASE_IN)
+
+		score_loss_tween.tween_property(
+			digit,
+			"rotation",
+			deg_to_rad(spread * 25.0),
+			shatter_duration
+		).set_delay(hold_duration)
+
+		score_loss_tween.tween_property(
+			digit,
+			"modulate:a",
+			0.0,
+			shatter_duration
+		).set_delay(hold_duration)
+
+		digit_x += digit_width
+
+	score_label.modulate.a = 0.0
+
+	score_loss_tween.tween_property(
+		combo_label,
+		"modulate:a",
+		0.0,
+		shatter_duration
+	).set_delay(hold_duration)
+
+
+func clear_score_loss_animation() -> void:
+	if score_loss_tween != null:
+		score_loss_tween.kill()
+		score_loss_tween = null
+
+	for digit in shattered_digits:
+		if is_instance_valid(digit):
+			digit.queue_free()
+
+	shattered_digits.clear()
+
+	score_label.position = score_start_position
+	score_label.modulate = Color.WHITE
+	combo_label.modulate = Color.WHITE
 
 # ================================================================
 # SCORE BANKING
