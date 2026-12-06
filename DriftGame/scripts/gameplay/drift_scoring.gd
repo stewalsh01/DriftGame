@@ -9,7 +9,9 @@ signal score_banked(points: int)
 const COLOR_NORMAL: Color = Color("#FFFFFF")
 const COLOR_DANGER: Color = Color("#FF9933")
 const COLOR_COMBO_ACTIVE: Color = Color("#FFDA38")
-const COLOR_SCORE_LOST: Color = Color("#FF6666")
+const COLOR_CRITICAL: Color = Color("#FF6666")
+const COLOR_EDGE: Color = Color("#FF2222")
+const COLOR_SCORE_LOST: Color = Color("#CC0000")
 const COLOR_RISK_REWARD: Color = Color("#55FF66")
 
 # ================================================================
@@ -28,8 +30,10 @@ const COLOR_RISK_REWARD: Color = Color("#55FF66")
 
 @export_category("Risk Bonus")
 @export var risk_bonus_points: int = 250
-@export var minimum_risk_duration: float = 0.5
+@export var minimum_risk_duration: float = 0.7
 @export var risk_bonus_cooldown: float = 3.0
+@export_range(0.0, 1.0, 0.01)
+var risk_bonus_threshold: float = 0.30
 
 # ================================================================
 # NODE REFERENCES
@@ -94,8 +98,13 @@ func _physics_process(delta: float) -> void:
 		car.global_position
 	)
 
-	var in_danger_zone: bool = skid_marks.is_in_danger_zone(
+	var risk_level: float = skid_marks.get_road_risk_level(
 		car.global_position
+	)
+
+	var in_danger_zone: bool = (
+		risk_level >= risk_bonus_threshold
+		and not on_grass
 	)
 
 	track_direction.update_direction(car, delta)
@@ -212,29 +221,34 @@ func _physics_process(delta: float) -> void:
 
 	else:
 		var has_score: bool = current_drift_score > 0.0
-		var display_color: Color = COLOR_NORMAL
+
+		var display_color: Color = get_drift_score_color(risk_level)
+		
+		if pending_risk_bonus > 0:
+			risk_bonus_label.add_theme_color_override(
+				"font_color", display_color
+			)
 
 		score_label.text = "%d" % roundi(current_drift_score)
 		score_label.visible = has_score
 		combo_label.visible = has_score
 
-		if combo_multiplier >= 2:
-			display_color = COLOR_COMBO_ACTIVE
-			combo_label.text = "×%d COMBO" % combo_multiplier
-		else:
-			combo_label.text = "COMBO"
-
-		# Danger overrides normal and combo colours.
-		if in_danger_zone:
-			display_color = COLOR_DANGER
-
 		score_label.add_theme_color_override(
 			"font_color", display_color
 		)
 
-		combo_label.add_theme_color_override(
-			"font_color", display_color
-		)
+		if combo_multiplier >= 2:
+			combo_label.text = "×%d COMBO" % combo_multiplier
+
+			combo_label.add_theme_color_override(
+				"font_color", COLOR_COMBO_ACTIVE
+			)
+		else:
+			combo_label.text = "COMBO"
+
+			combo_label.add_theme_color_override(
+				"font_color", COLOR_NORMAL
+			)
 
 	# ============================================================
 	# COMBO READINESS INDICATOR
@@ -274,6 +288,33 @@ func _physics_process(delta: float) -> void:
 
 	total_label.text = "TOTAL: %d" % total_score
 	was_scoring = is_scoring
+
+
+func get_drift_score_color(risk_level: float) -> Color:
+	risk_level = clampf(risk_level, 0.0, 1.0)
+
+	if risk_level <= 0.25:
+		return COLOR_NORMAL.lerp(
+			COLOR_COMBO_ACTIVE,
+			risk_level / 0.25
+		)
+
+	if risk_level <= 0.50:
+		return COLOR_COMBO_ACTIVE.lerp(
+			COLOR_DANGER,
+			(risk_level - 0.25) / 0.25
+		)
+
+	if risk_level <= 0.85:
+		return COLOR_DANGER.lerp(
+			COLOR_CRITICAL,
+			(risk_level - 0.50) / 0.35
+		)
+
+	return COLOR_CRITICAL.lerp(
+		COLOR_EDGE,
+		(risk_level - 0.85) / 0.15
+	)
 
 
 # ================================================================
@@ -351,8 +392,17 @@ func update_risk_bonus(
 	)
 
 	# Losing or ending the drift cancels the pending bonus.
-	if drift_invalidated or not is_scoring:
+	if drift_invalidated:
 		cancel_risk_bonus()
+		return
+
+	if not is_scoring:
+		if pending_risk_bonus > 0:
+			show_risk_bonus(pending_risk_bonus)
+			risk_cooldown_timer = risk_bonus_cooldown
+
+		risk_duration = 0.0
+		pending_risk_bonus = 0
 		return
 
 	if in_danger_zone:
@@ -369,16 +419,14 @@ func update_risk_bonus(
 		var new_bonus: int = bonus_steps * risk_bonus_points
 
 		if new_bonus > pending_risk_bonus:
+			current_drift_score += new_bonus - pending_risk_bonus
 			pending_risk_bonus = new_bonus
 			show_pending_risk_bonus()
 
 	else:
 		# Successfully returned to the safe zone.
 		if pending_risk_bonus > 0:
-			current_drift_score += pending_risk_bonus
-
 			risk_cooldown_timer = risk_bonus_cooldown
-
 			show_risk_bonus(pending_risk_bonus)
 
 		risk_duration = 0.0
@@ -395,10 +443,6 @@ func show_pending_risk_bonus() -> void:
 
 	risk_bonus_label.position = risk_bonus_start_position
 	risk_bonus_label.modulate = Color.WHITE
-
-	risk_bonus_label.add_theme_color_override(
-		"font_color", COLOR_DANGER
-	)
 
 	risk_bonus_label.text = "+%d RISK BONUS" % pending_risk_bonus
 	risk_bonus_label.visible = true
@@ -453,6 +497,7 @@ func show_risk_bonus(bonus: int) -> void:
 func cancel_risk_bonus() -> void:
 	if pending_risk_bonus > 0:
 		risk_bonus_label.hide()
+		risk_cooldown_timer = risk_bonus_cooldown
 
 	risk_duration = 0.0
 	pending_risk_bonus = 0

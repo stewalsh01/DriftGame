@@ -55,6 +55,7 @@ var max_marks: int = 7500
 
 @onready var car: CollisionObject3D = get_node(car_path) as CollisionObject3D if has_node(car_path) else null
 @export var road_danger_margin: float = 2.0
+@export var road_warning_margin: float = 1.0
 
 # ================================================================
 # STATE
@@ -178,6 +179,75 @@ func is_in_danger_zone(world_position: Vector3) -> bool:
 		)
 
 	return false
+	
+	
+func get_road_risk_level(world_position: Vector3) -> float:
+	var distance_to_edge: float = 0.0
+
+	if road_path != null:
+		var curve = road_path.curve
+
+		if curve == null:
+			return 0.0
+
+		var local_position = road_path.to_local(world_position)
+		var closest_offset = curve.get_closest_offset(local_position)
+		var closest_point = curve.sample_baked(closest_offset)
+
+		var distance_from_road = Vector2(
+			local_position.x - closest_point.x,
+			local_position.z - closest_point.z
+		).length()
+
+		var current_width = road_width
+
+		if road_mesh != null:
+			current_width = road_mesh.get_width_at_distance(
+				curve, closest_offset
+			)
+
+		var road_edge = current_width * ROAD_EDGE_THRESHOLD
+		distance_to_edge = road_edge - distance_from_road
+
+	elif grass_area != null:
+		var shape = grass_area.get_node_or_null("CollisionShape3D")
+
+		if shape == null:
+			return 0.0
+
+		var cylinder = shape.shape as CylinderShape3D
+
+		if cylinder == null:
+			return 0.0
+
+		var local_position = grass_area.to_local(world_position)
+		var distance_from_center = Vector2(
+			local_position.x,
+			local_position.z
+		).length()
+
+		distance_to_edge = distance_from_center - cylinder.radius
+
+	else:
+		return 0.0
+
+	var danger_margin = maxf(road_danger_margin, 0.001)
+	var warning_margin = maxf(road_warning_margin, 0.001)
+
+	if distance_to_edge >= danger_margin:
+		return 0.33 * clampf(
+			1.0 - (distance_to_edge - danger_margin) / warning_margin,
+			0.0,
+			1.0
+		)
+
+	return lerpf(
+		0.33,
+		1.0,
+		clampf(1.0 - distance_to_edge / danger_margin, 0.0, 1.0)
+	)
+	
+	
 # ================================================================
 # MATERIAL CREATION
 # ================================================================
