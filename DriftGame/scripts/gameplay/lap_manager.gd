@@ -50,7 +50,7 @@ func _on_car_crossed() -> void:
 				track_id,
 				best_lap_score
 			)
-			update_trophies()
+			update_trophies(true)
 
 		current_lap += 1
 		lap_drift_score = 0
@@ -120,22 +120,23 @@ func initialize_trophies(location: Node3D) -> void:
 	update_trophies()
 
 
-func update_trophies() -> void:
+func update_trophies(animate: bool = false) -> void:
 	trophy_container.visible = (
 		bronze_score > 0
 		or silver_score > 0
 		or gold_score > 0
 	)
 
-	update_trophy(bronze_trophy, bronze_score, TROPHY_BRONZE)
-	update_trophy(silver_trophy, silver_score, TROPHY_SILVER)
-	update_trophy(gold_trophy, gold_score, TROPHY_GOLD)
+	update_trophy(bronze_trophy, bronze_score, TROPHY_BRONZE, animate)
+	update_trophy(silver_trophy, silver_score, TROPHY_SILVER, animate)
+	update_trophy(gold_trophy, gold_score, TROPHY_GOLD, animate)
 
 
 func update_trophy(
 	trophy: VBoxContainer,
 	target: int,
-	unlocked_color: Color
+	unlocked_color: Color,
+	animate: bool = false
 ) -> void:
 	trophy.visible = target > 0
 
@@ -145,6 +146,34 @@ func update_trophy(
 	target_label.text = str(target)
 
 	var unlocked: bool = target > 0 and best_lap_score >= target
+	var was_locked: bool = trophy_icon.modulate == TROPHY_LOCKED
 
 	trophy_icon.modulate = unlocked_color if unlocked else TROPHY_LOCKED
 	target_label.modulate = Color.WHITE
+
+	if animate and unlocked and was_locked:
+		animate_trophy_unlock(trophy_icon)
+
+
+func animate_trophy_unlock(trophy_icon: TextureRect) -> void:
+	trophy_icon.pivot_offset = trophy_icon.size / 2.0
+
+	var original_color: Color = trophy_icon.modulate
+
+	var tween: Tween = create_tween()
+
+	tween.tween_property(
+		trophy_icon, "scale", Vector2(1.4, 1.4), 0.2
+	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	tween.parallel().tween_property(
+		trophy_icon, "modulate", Color.WHITE, 0.2
+	)
+
+	tween.tween_property(
+		trophy_icon, "scale", Vector2.ONE, 0.4
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+	tween.parallel().tween_property(
+		trophy_icon, "modulate", original_color, 0.4
+	)
