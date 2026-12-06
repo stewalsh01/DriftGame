@@ -154,11 +154,17 @@ car_path = NodePath("../Car")
 
 [node name="RPMGauge" type="Control" parent="HUD" unique_id=361981617]
 layout_mode = 3
-anchors_preset = 0
-offset_left = 1640.0
-offset_top = 750.0
-offset_right = 1990.0
-offset_bottom = 1100.0
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -270.0
+offset_top = -250.0
+offset_right = 80.0
+offset_bottom = 100.0
+grow_horizontal = 0
+grow_vertical = 0
 scale = Vector2(0.8, 0.8)
 script = ExtResource("4_ykfaq")
 redline_glow_strength = 0.2
@@ -362,10 +368,16 @@ text = "0"
 horizontal_alignment = 1
 
 [node name="SpeedometerLabel" type="Label" parent="HUD" unique_id=919227234]
-offset_left = 1510.0
-offset_top = 924.0
-offset_right = 1690.0
-offset_bottom = 994.0
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -400.0
+offset_top = -70.0
+offset_right = -220.0
+grow_horizontal = 0
+grow_vertical = 0
 theme_override_font_sizes/font_size = 36
 text = "0 km/h"
 horizontal_alignment = 1

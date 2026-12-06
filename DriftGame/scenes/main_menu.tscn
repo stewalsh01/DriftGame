@@ -322,10 +322,10 @@ stretch_mode = 5
 
 [node name="TrackNavigation" type="HBoxContainer" parent="TrackSelection" unique_id=1033990311]
 layout_mode = 0
-offset_left = 800.5
-offset_top = 690.0
-offset_right = 1098.5
-offset_bottom = 740.0
+offset_left = 735.5
+offset_top = 740.0
+offset_right = 1163.5
+offset_bottom = 790.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -371,11 +371,14 @@ text = "▶"
 
 [node name="BackButton" type="Button" parent="TrackSelection" unique_id=1034889532]
 custom_minimum_size = Vector2(120, 45)
-layout_mode = 0
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
 offset_left = 20.0
-offset_top = 936.0
+offset_top = -64.0
 offset_right = 140.0
-offset_bottom = 986.0
+offset_bottom = -19.0
 grow_vertical = 0
 focus_neighbor_left = NodePath("../StartButton")
 focus_neighbor_top = NodePath("../TrackNavigation/PreviousTrackButton")
@@ -402,7 +405,7 @@ anchor_bottom = 1.0
 offset_left = -140.0
 offset_top = -64.0
 offset_right = -20.0
-offset_bottom = -14.0
+offset_bottom = -19.0
 grow_horizontal = 0
 grow_vertical = 0
 focus_neighbor_left = NodePath("../BackButton")
@@ -422,9 +425,9 @@ text = "Start →"
 [node name="TimeOfDaySelection" type="HBoxContainer" parent="TrackSelection" unique_id=1481135655]
 layout_mode = 0
 offset_left = 735.5
-offset_top = 760.0
+offset_top = 810.0
 offset_right = 1163.5
-offset_bottom = 810.0
+offset_bottom = 860.0
 
 [node name="PreviousTimeButton" type="Button" parent="TrackSelection/TimeOfDaySelection" unique_id=1110077863]
 custom_minimum_size = Vector2(60, 50)
