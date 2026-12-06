@@ -3,25 +3,20 @@ extends Control
 
 signal track_selected(track_scene: PackedScene)
 
-
 const TRACKS = [
 	{
-		"name": "DEMO TRACK",
 		"scene": preload("res://DriftGame/scenes/location_ravenhill_circuit.tscn"),
 		"texture": preload("res://DriftGame/assets/menu/tracks/demo_track.png")
 	},
 	{
-		"name": "OVAL TRACK",
 		"scene": preload("res://DriftGame/scenes/location_oval_track.tscn"),
 		"texture": preload("res://DriftGame/assets/menu/tracks/oval_track.png")
 	},
 	{
-		"name": "DRIFT YARD",
 		"scene": preload("res://DriftGame/scenes/location_drift_yard.tscn"),
 		"texture": preload("res://DriftGame/assets/menu/tracks/drift_yard.png")
 	}
 ]
-
 
 # NODE REFERENCES
 
@@ -50,9 +45,17 @@ func _ready() -> void:
 
 func _update_track_preview() -> void:
 	var track = TRACKS[selected_track_index]
+	var scene_state: SceneState = track["scene"].get_state()
 
-	track_name_label.text = track["name"]
+	track_name_label.text = "UNKNOWN TRACK"
 	track_preview.texture = track["texture"]
+
+	for i in range(scene_state.get_node_property_count(0)):
+		if scene_state.get_node_property_name(0, i) == "display_name":
+			track_name_label.text = str(
+				scene_state.get_node_property_value(0, i)
+			).to_upper()
+			break
 
 
 func _on_next_track_button_pressed() -> void:

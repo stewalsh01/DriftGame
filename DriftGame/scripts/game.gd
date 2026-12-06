@@ -12,7 +12,9 @@ func _ready() -> void:
 	add_child(selected_location)
 	if "track_id" in selected_location:
 		$LapManager.initialize_track(selected_location.track_id)
+		$LapManager.initialize_trophies(selected_location)
 	else:
+		$HUD/TrophyContainer.hide()
 		push_warning("Location has no track ID. Score saving disabled.")
 
 	$TimeOfDayManager.apply_time_of_day(

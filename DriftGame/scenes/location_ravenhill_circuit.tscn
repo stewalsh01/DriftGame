@@ -215,6 +215,9 @@ size = Vector3(11.967529, 4.5185547, 1)
 script = ExtResource("1_6tbiu")
 track_id = "ravenhill_circuit"
 display_name = "Ravenhill Circuit"
+bronze_score = 10000
+silver_score = 20000
+gold_score = 30000
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1398278784]
 environment = SubResource("Environment_edvm6")

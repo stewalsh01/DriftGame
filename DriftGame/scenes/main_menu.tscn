@@ -343,14 +343,14 @@ theme_override_styles/focus = ExtResource("4_qtt5u")
 text = "◀"
 
 [node name="TrackName" type="Label" parent="TrackSelection/TrackNavigation" unique_id=1439096229]
-custom_minimum_size = Vector2(170, 50)
+custom_minimum_size = Vector2(300, 50)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_l0qa7")
 theme_override_styles/focus = ExtResource("4_qtt5u")
-text = "DEMO TRACK"
+text = "Ravenhill Circuit"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -420,9 +420,9 @@ text = "Start →"
 
 [node name="TimeOfDaySelection" type="HBoxContainer" parent="TrackSelection" unique_id=1481135655]
 layout_mode = 0
-offset_left = 800.5
+offset_left = 735.5
 offset_top = 760.0
-offset_right = 1098.5
+offset_right = 1163.5
 offset_bottom = 810.0
 
 [node name="PreviousTimeButton" type="Button" parent="TrackSelection/TimeOfDaySelection" unique_id=1110077863]
@@ -441,7 +441,7 @@ theme_override_styles/focus = ExtResource("4_qtt5u")
 text = "◀"
 
 [node name="TimeOfDayButton" type="Label" parent="TrackSelection/TimeOfDaySelection" unique_id=1189678256]
-custom_minimum_size = Vector2(170, 50)
+custom_minimum_size = Vector2(300, 50)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 1, 1, 1)

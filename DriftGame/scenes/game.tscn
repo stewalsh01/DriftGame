@@ -13,6 +13,7 @@
 [ext_resource type="Script" uid="uid://dihv5vn1u2v5" path="res://DriftGame/scripts/camera/chase_camera_pivot.gd" id="6_jfo65"]
 [ext_resource type="Script" uid="uid://cvod3s04xw3c" path="res://DriftGame/scripts/gameplay/drift_scoring.gd" id="7_qd5k7"]
 [ext_resource type="Script" uid="uid://3m443ftg0w3n" path="res://DriftGame/scripts/gameplay/lap_manager.gd" id="8_w2q3i"]
+[ext_resource type="Texture2D" uid="uid://g7pu8m6dn0cv" path="res://DriftGame/assets/ui/trophies/trophies.svg" id="11_u13wo"]
 [ext_resource type="Script" uid="uid://cbjfcpg5ydr0" path="res://DriftGame/scripts/world/time_of_day_manager.gd" id="12_ni8f0"]
 [ext_resource type="Script" uid="uid://c768fp80lwdl8" path="res://DriftGame/scripts/world/track_direction.gd" id="15_ly2x4"]
 
@@ -420,6 +421,77 @@ theme_override_font_sizes/font_size = 26
 text = "+250 RISK BONUS"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="TrophyContainer" type="HBoxContainer" parent="HUD" unique_id=1927678375]
+offset_left = 1340.0
+offset_top = 120.0
+offset_right = 1880.0
+offset_bottom = 180.0
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="BronzeTrophy" type="VBoxContainer" parent="HUD/TrophyContainer" unique_id=376254785]
+custom_minimum_size = Vector2(156, 0)
+layout_mode = 2
+
+[node name="TrophyIcon" type="TextureRect" parent="HUD/TrophyContainer/BronzeTrophy" unique_id=157650387]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("11_u13wo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TargetLabel" type="Label" parent="HUD/TrophyContainer/BronzeTrophy" unique_id=1076989455]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 18
+text = "10,000"
+horizontal_alignment = 1
+
+[node name="SilverTrophy" type="VBoxContainer" parent="HUD/TrophyContainer" unique_id=872088568]
+custom_minimum_size = Vector2(156, 0)
+layout_mode = 2
+
+[node name="TrophyIcon" type="TextureRect" parent="HUD/TrophyContainer/SilverTrophy" unique_id=1765616989]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("11_u13wo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TargetLabel" type="Label" parent="HUD/TrophyContainer/SilverTrophy" unique_id=1975470633]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 18
+text = "20,000"
+horizontal_alignment = 1
+
+[node name="GoldTrophy" type="VBoxContainer" parent="HUD/TrophyContainer" unique_id=162747580]
+custom_minimum_size = Vector2(156, 0)
+layout_mode = 2
+
+[node name="TrophyIcon" type="TextureRect" parent="HUD/TrophyContainer/GoldTrophy" unique_id=1868998402]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("11_u13wo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TargetLabel" type="Label" parent="HUD/TrophyContainer/GoldTrophy" unique_id=963232959]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 18
+text = "30,000"
+horizontal_alignment = 1
 
 [node name="PauseLayer" type="CanvasLayer" parent="." unique_id=898370635]
 layer = 10
