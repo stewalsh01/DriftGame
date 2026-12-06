@@ -9,6 +9,7 @@
 [ext_resource type="StyleBox" uid="uid://cd0qkjqbswgb3" path="res://DriftGame/assets/themes/button_focus.tres" id="4_qtt5u"]
 [ext_resource type="Script" uid="uid://d0th6crm6opl2" path="res://DriftGame/scripts/track_selection.gd" id="6_k6d0i"]
 [ext_resource type="StyleBox" uid="uid://bblwul4inilhw" path="res://DriftGame/assets/themes/label_normal.tres" id="6_l0qa7"]
+[ext_resource type="Texture2D" uid="uid://g7pu8m6dn0cv" path="res://DriftGame/assets/ui/trophies/trophies.svg" id="8_qtt5u"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_l0qa7"]
 bg_color = Color(0.6, 0.6, 0.6, 0)
@@ -466,6 +467,130 @@ theme_override_styles/pressed = ExtResource("4_qtt5u")
 theme_override_styles/hover = ExtResource("4_qtt5u")
 theme_override_styles/focus = ExtResource("4_qtt5u")
 text = "▶"
+
+[node name="ProgressionPanel" type="Control" parent="TrackSelection" unique_id=900267247]
+custom_minimum_size = Vector2(1100, 134)
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -550.0
+offset_top = -150.0
+offset_right = 550.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Background" type="Polygon2D" parent="TrackSelection/ProgressionPanel" unique_id=829237820]
+color = Color(0.16078432, 0.17254902, 0.1882353, 1)
+polygon = PackedVector2Array(30, 0, 1100, 0, 1070, 134, 0, 134)
+
+[node name="Accent" type="Polygon2D" parent="TrackSelection/ProgressionPanel" unique_id=1623514033]
+color = Color(1, 0.85490197, 0.21960784, 1)
+polygon = PackedVector2Array(30, 0, 36, 0, 6, 134, 0, 134)
+
+[node name="ProgressionRow" type="HBoxContainer" parent="TrackSelection/ProgressionPanel" unique_id=246704539]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 10.0
+offset_right = 1060.0
+offset_bottom = 124.0
+theme_override_constants/separation = 30
+alignment = 1
+
+[node name="PersonalBestSection" type="VBoxContainer" parent="TrackSelection/ProgressionPanel/ProgressionRow" unique_id=911038227]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="PersonalBestHeading" type="Label" parent="TrackSelection/ProgressionPanel/ProgressionRow/PersonalBestSection" unique_id=907921303]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 22
+text = "	PERSONAL BEST"
+horizontal_alignment = 1
+
+[node name="PersonalBestValue" type="Label" parent="TrackSelection/ProgressionPanel/ProgressionRow/PersonalBestSection" unique_id=8233919]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85490197, 0.21960784, 1)
+theme_override_font_sizes/font_size = 48
+text = "11080"
+horizontal_alignment = 1
+
+[node name="Divider" type="VSeparator" parent="TrackSelection/ProgressionPanel/ProgressionRow" unique_id=1637248744]
+custom_minimum_size = Vector2(2, 90)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="BronzeTrophy" type="VBoxContainer" parent="TrackSelection/ProgressionPanel/ProgressionRow" unique_id=736075124]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+alignment = 1
+
+[node name="TrophyIcon" type="TextureRect" parent="TrackSelection/ProgressionPanel/ProgressionRow/BronzeTrophy" unique_id=366782764]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("8_qtt5u")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TargetLabel" type="Label" parent="TrackSelection/ProgressionPanel/ProgressionRow/BronzeTrophy" unique_id=1760569097]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 22
+text = "10,000"
+horizontal_alignment = 1
+
+[node name="SilverTrophy" type="VBoxContainer" parent="TrackSelection/ProgressionPanel/ProgressionRow" unique_id=1781638001]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+alignment = 1
+
+[node name="TrophyIcon" type="TextureRect" parent="TrackSelection/ProgressionPanel/ProgressionRow/SilverTrophy" unique_id=1250979392]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("8_qtt5u")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TargetLabel" type="Label" parent="TrackSelection/ProgressionPanel/ProgressionRow/SilverTrophy" unique_id=1125705971]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 22
+text = "20,000"
+horizontal_alignment = 1
+
+[node name="GoldTrophy" type="VBoxContainer" parent="TrackSelection/ProgressionPanel/ProgressionRow" unique_id=1320833949]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+alignment = 1
+
+[node name="TrophyIcon" type="TextureRect" parent="TrackSelection/ProgressionPanel/ProgressionRow/GoldTrophy" unique_id=1534398760]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("8_qtt5u")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TargetLabel" type="Label" parent="TrackSelection/ProgressionPanel/ProgressionRow/GoldTrophy" unique_id=2097413762]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 22
+text = "30,000"
+horizontal_alignment = 1
 
 [node name="SettingsMenu" type="Control" parent="." unique_id=788726733]
 visible = false

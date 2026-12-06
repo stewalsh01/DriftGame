@@ -164,6 +164,9 @@ data = PackedVector3Array(-41.02482, 0.04, -35.91183, -39.847885, 0.04, -36.0848
 script = ExtResource("1_ol17o")
 track_id = "oval_track"
 display_name = "Oval Track"
+bronze_score = 1000
+silver_score = 3000
+gold_score = 5000
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=2036377922]
 environment = SubResource("Environment_20rll")
