@@ -41,24 +41,27 @@ var CAMERA_PRESETS: Array[Dictionary] = [
 	{
 		"name": "CAR_LOCKED",
 		"locked_to_car": true,
-		"position": Vector3(0.0, 12.0, 6.0),
-		"angle": -65.0,
+		"position": Vector3(0.0, 12.0, 4.0),
+		"angle": -75.0,
 		"size": 22.0,
 		"speed_zoom": true,
-		"high_speed_size": 36.0
+		"high_speed_size": 36.0,
+		"rotation_speed": 1.0,
+		"v_offset": 4.0,
+		"follow_speed": 20.0
 	},
 
 	# C4 - Full world overview
-	{
-		"name": "WORLD_OVERVIEW",
-		"locked_to_car": false,
-		"follow_car": false,
-		"position": Vector3(0.0, 50.0, 0.0),
-		"angle": -90.0,
-		"size": 115.0,
-		"speed_zoom": false,
-		"high_speed_size": 115.0
-	}
+	#{
+		#"name": "WORLD_OVERVIEW",
+		#"locked_to_car": false,
+		#"follow_car": false,
+		#"position": Vector3(0.0, 50.0, 0.0),
+		#"angle": -90.0,
+		#"size": 115.0,
+		#"speed_zoom": false,
+		#"high_speed_size": 115.0
+	#}
 
 ]
 
@@ -129,7 +132,7 @@ func _physics_process(delta: float) -> void:
 # ================================================================
 
 func update_follow(delta: float) -> void:
-	if camera_mode == 2:
+	if camera_mode >= 2:
 		return
 
 	var preset: Dictionary = CAMERA_PRESETS[camera_index]
@@ -148,10 +151,15 @@ func update_follow(delta: float) -> void:
 
 	var target_position: Vector3 = car.global_position
 
+	var current_follow_speed: float = preset.get(
+		"follow_speed",
+		follow_speed
+	)
+
 	camera_pivot.global_position = camera_pivot.global_position.lerp(
 		target_position,
 		clampf(
-			follow_speed * delta,
+			current_follow_speed * delta,
 			0.0,
 			1.0
 		)
@@ -162,7 +170,7 @@ func update_follow(delta: float) -> void:
 # ================================================================
 
 func update_camera(delta: float) -> void:
-	if camera_mode == 2:
+	if camera_mode >= 2:
 		return
 
 	var preset: Dictionary = CAMERA_PRESETS[camera_index]
@@ -197,11 +205,16 @@ func update_camera_rotation(
 	if preset["locked_to_car"]:
 		target_pivot_rotation = car.global_rotation.y + PI
 
+	var current_rotation_speed: float = preset.get(
+		"rotation_speed",
+		rotation_speed
+	)
+
 	camera_pivot.rotation.y = lerp_angle(
 		camera_pivot.rotation.y,
 		target_pivot_rotation,
 		clampf(
-			rotation_speed * delta,
+			current_rotation_speed * delta,
 			0.0,
 			1.0
 		)
@@ -232,14 +245,20 @@ func update_camera_position(
 ) -> void:
 
 	var target_position: Vector3 = preset["position"]
+	var base_v_offset: float = preset.get("v_offset", 0.0)
+
+	var zoom_ratio: float = size / float(preset["size"])
+	var target_v_offset: float = base_v_offset * zoom_ratio
 
 	position = position.lerp(
 		target_position,
-		clampf(
-			transform_speed * delta,
-			0.0,
-			1.0
-		)
+		clampf(transform_speed * delta, 0.0, 1.0)
+	)
+
+	v_offset = lerpf(
+		v_offset,
+		target_v_offset,
+		clampf(transform_speed * delta, 0.0, 1.0)
 	)
 
 
@@ -295,13 +314,15 @@ func next_camera() -> void:
 		chase_camera_pivot.start_transition(self)
 		return
 
-	# Existing camera
-	make_current()
+	# C4 - Hood camera
+	if camera_mode == 3:
+		chase_camera_pivot.enable_hood_camera()
+		return
 
-	if camera_mode < 2:
-		camera_index = camera_mode
-	else:
-		camera_index = 2
+	# C1 and C2 - Overhead cameras
+	chase_camera_pivot.disable_hood_camera()
+	make_current()
+	camera_index = camera_mode
 
 
 # ================================================================

@@ -6,10 +6,16 @@ extends Node3D
 @export var rotation_speed: float = 2.5
 @export var transition_speed: float = 5.0
 
+@export_category("Hood Camera")
+
+@export var hood_position: Vector3 = Vector3(0.0, 1.15, -0.8)
+@export var hood_rotation_degrees: Vector3 = Vector3(-5.0, 0.0, 0.0)
+@export var hood_fov: float = 85.0
+
 @export_category("Drift Camera Tilt")
 
 @export var drift_tilt_enabled: bool = true
-@export var drift_tilt_angle: float = 5.0
+@export var drift_tilt_angle: float = 7.0
 @export var drift_tilt_speed: float = 1.5
 @export var drift_tilt_max_drift_angle: float = 60.0
 
@@ -19,14 +25,22 @@ var chase_position: Vector3
 var chase_rotation: Vector3
 var transitioning: bool = false
 
+var hood_mode: bool = false
+var chase_fov: float
 
 func _ready() -> void:
 	chase_position = chase_camera.position
 	chase_rotation = chase_camera.rotation
+	chase_fov = chase_camera.fov
 
 
 func _physics_process(delta: float) -> void:
 	if target == null:
+		return
+	
+	if hood_mode:
+		global_position = target.global_position
+		global_basis = target.global_basis * Basis(Vector3.UP, PI)
 		return
 
 	global_position = global_position.lerp(
@@ -138,3 +152,25 @@ func update_transition(delta: float) -> void:
 		chase_camera.position = chase_position
 		chase_camera.rotation = chase_rotation
 		transitioning = false
+
+
+func enable_hood_camera() -> void:
+	hood_mode = true
+	transitioning = false
+
+	global_position = target.global_position
+	global_basis = target.global_basis * Basis(Vector3.UP, PI)
+
+	chase_camera.position = hood_position
+	chase_camera.rotation_degrees = hood_rotation_degrees
+	chase_camera.fov = hood_fov
+	chase_camera.make_current()
+
+
+func disable_hood_camera() -> void:
+	hood_mode = false
+	transitioning = false
+
+	chase_camera.position = chase_position
+	chase_camera.rotation = chase_rotation
+	chase_camera.fov = chase_fov

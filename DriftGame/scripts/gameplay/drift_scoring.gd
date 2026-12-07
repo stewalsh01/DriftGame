@@ -31,7 +31,7 @@ const COLOR_RISK_REWARD: Color = Color("#55FF66")
 @export_category("Risk Bonus")
 @export var risk_bonus_points: int = 250
 @export var minimum_risk_duration: float = 0.7
-@export var risk_bonus_cooldown: float = 3.0
+@export var risk_bonus_cooldown: float = 0.5
 @export_range(0.0, 1.0, 0.01)
 var risk_bonus_threshold: float = 0.30
 
