@@ -551,7 +551,6 @@ func update_throttle_and_brake(delta: float, input: Dictionary, velocity_state: 
 	var brake_lights_on: bool = (
 		input.normal_brake
 		or down_braking
-		or input.handbrake
 	)
 
 	car_visuals.set_brake_lights(brake_lights_on)

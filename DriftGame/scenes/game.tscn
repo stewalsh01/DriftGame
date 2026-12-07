@@ -14,7 +14,9 @@
 [ext_resource type="Script" uid="uid://cvod3s04xw3c" path="res://DriftGame/scripts/gameplay/drift_scoring.gd" id="7_qd5k7"]
 [ext_resource type="Script" uid="uid://3m443ftg0w3n" path="res://DriftGame/scripts/gameplay/lap_manager.gd" id="8_w2q3i"]
 [ext_resource type="Texture2D" uid="uid://g7pu8m6dn0cv" path="res://DriftGame/assets/ui/trophies/trophies.svg" id="11_u13wo"]
+[ext_resource type="Texture2D" uid="uid://boofvtxbvvb0i" path="res://DriftGame/assets/ui/handbrake.svg" id="12_4pmcx"]
 [ext_resource type="Script" uid="uid://cbjfcpg5ydr0" path="res://DriftGame/scripts/world/time_of_day_manager.gd" id="12_ni8f0"]
+[ext_resource type="Script" uid="uid://buurgto6jumqg" path="res://DriftGame/scenes/handbrake_indicator.gd" id="13_okajw"]
 [ext_resource type="Script" uid="uid://c768fp80lwdl8" path="res://DriftGame/scripts/world/track_direction.gd" id="15_ly2x4"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jfo65"]
@@ -367,18 +369,37 @@ theme_override_font_sizes/font_size = 36
 text = "0"
 horizontal_alignment = 1
 
+[node name="SpeedInfoBackground" type="Polygon2D" parent="HUD" unique_id=1764868598]
+position = Vector2(1450, 1010)
+polygon = PackedVector2Array(0, 0, 240, 0, 225, 55, 15, 55)
+vertex_colors = PackedColorArray(0.06666667, 0.06666667, 0.06666667, 0, 0.06666667, 0.06666667, 0.06666667, 0, 0.06666667, 0.06666667, 0.06666667, 0.7019608, 0.06666667, 0.06666667, 0.06666667, 0.7019608)
+
+[node name="BottomBorder" type="Line2D" parent="HUD/SpeedInfoBackground" unique_id=526675824]
+points = PackedVector2Array(8, 29, 15, 55, 225, 55, 232, 29)
+width = 2.0
+default_color = Color(0.73333335, 0.73333335, 0.73333335, 0.6666667)
+antialiased = true
+
+[node name="Divider" type="Line2D" parent="HUD/SpeedInfoBackground" unique_id=2143281830]
+points = PackedVector2Array(85, 12, 85, 43)
+width = 1.5
+default_color = Color(0.6666667, 0.6666667, 0.6666667, 0.4)
+antialiased = true
+
 [node name="SpeedometerLabel" type="Label" parent="HUD" unique_id=919227234]
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -400.0
-offset_top = -70.0
-offset_right = -220.0
+offset_left = -430.0
+offset_top = -75.0
+offset_right = -250.0
+offset_bottom = -5.0
 grow_horizontal = 0
 grow_vertical = 0
-theme_override_font_sizes/font_size = 36
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 40
 text = "0 km/h"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -390,6 +411,8 @@ offset_left = 127.0
 offset_top = 31.0
 offset_right = 168.0
 offset_bottom = 54.0
+theme_override_colors/font_color = Color(0.8666667, 0.8666667, 0.8666667, 1)
+theme_override_font_sizes/font_size = 18
 text = "km/h"
 
 [node name="WrongWayLabel" type="Label" parent="HUD" unique_id=487068685]
@@ -504,6 +527,23 @@ theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 18
 text = "30,000"
 horizontal_alignment = 1
+
+[node name="HandbrakeIndicator" type="TextureRect" parent="HUD" unique_id=766050082]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -450.0
+offset_top = -60.0
+offset_right = -400.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+texture = ExtResource("12_4pmcx")
+expand_mode = 1
+stretch_mode = 5
+script = ExtResource("13_okajw")
 
 [node name="PauseLayer" type="CanvasLayer" parent="." unique_id=898370635]
 layer = 10
