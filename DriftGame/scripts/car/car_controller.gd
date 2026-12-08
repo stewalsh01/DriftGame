@@ -318,6 +318,13 @@ func _ready() -> void:
 	high_speed_steering = car_config["high_speed_steering"]
 	min_steering_speed = car_config["min_steering_speed"]
 	normal_grip = car_config["normal_grip"]
+	
+	print("Car: ", selected_car)
+	print("Tuning preset: ", selected_tuning_preset)
+	print("Low speed steering: ", low_speed_steering)
+	print("High speed steering: ", high_speed_steering)
+	print("Normal grip: ", normal_grip)
+	print("Max speed: ", max_speed)
 
 	drift_entry_speed = car_config["drift_entry_speed"]
 	drift_entry_steering = car_config["drift_entry_steering"]
@@ -870,9 +877,12 @@ func update_visuals_and_effects(delta: float, input: Dictionary) -> void:
 	)
 
 	var is_skidding: bool = (
-		drive_state == DriveState.DRIFT
-		or drive_state == DriveState.WHEELSPIN
-		or handbrake_skidding
+		is_on_floor()
+		and (
+			drive_state == DriveState.DRIFT
+			or drive_state == DriveState.WHEELSPIN
+			or handbrake_skidding
+		)
 	)
 
 	var skid_intensity: float = get_skid_intensity()
@@ -911,7 +921,7 @@ func handle_normal_driving(
 		)
 
 		var low_speed_factor: float = clampf(
-			speed / 4.0,
+			speed / 2.0,
 			0.0,
 			1.0
 		)

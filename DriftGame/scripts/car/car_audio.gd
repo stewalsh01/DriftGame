@@ -57,7 +57,7 @@ const IDLE_FADE_END: float = 1200.0
 @export var chase_volume: float = 1.8
 
 # C4 - World Overview
-@export var world_overview_volume: float = 0.35
+@export var world_overview_volume: float = 1.8
 
 
 var idle_player: AudioStreamPlayer
@@ -219,13 +219,16 @@ func update_tyre_audio(
 	var wheelspin_target: float = 0.0
 	var grass_target: float = 0.0
 
-	if on_grass:
-		if drifting or wheelspinning or handbrake_skidding:
-			grass_target = grass_volume
-	elif drifting or handbrake_skidding:
-		skid_target = skid_volume
-	elif wheelspinning:
-		wheelspin_target = wheelspin_volume
+	if car.is_on_floor():
+		if on_grass:
+			if drifting or wheelspinning or handbrake_skidding:
+				grass_target = grass_volume
+
+		elif drifting or handbrake_skidding:
+			skid_target = skid_volume
+
+		elif wheelspinning:
+			wheelspin_target = wheelspin_volume
 
 	update_drift_pitch(delta)
 	update_wheelspin_pitch(delta)

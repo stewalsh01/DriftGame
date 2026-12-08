@@ -145,8 +145,8 @@ const CAR_3 := {
 	"coast_deceleration": 1.8,
 
 	# Steering
-	"low_speed_steering": 1.4,
-	"high_speed_steering": 0.95,
+	"low_speed_steering": 1.6,
+	"high_speed_steering": 1.0,
 	"normal_grip": 8.5,
 
 	# Drifting
