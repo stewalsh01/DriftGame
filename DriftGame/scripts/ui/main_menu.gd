@@ -16,6 +16,9 @@ extends Control
 @onready var next_car_button: Button = $CarSelection/CarNavigation/NextCarButton
 
 @onready var sound_button: Button = $SettingsMenu/SettingsBox/SoundButton
+@onready var reset_scores_button: Button = $SettingsMenu/SettingsBox/ResetScoresButton
+@onready var reset_scores_dialog: ConfirmationDialog = $SettingsMenu/ResetScoresDialog
+@onready var scores_reset_dialog: AcceptDialog = $SettingsMenu/ScoresResetDialog
 @onready var settings_back_button: Button = $SettingsMenu/SettingsBox/BackButton
 
 @onready var menu_select_sound: AudioStreamPlayer = $MenuSelectSound
@@ -77,6 +80,30 @@ func _on_back_button_pressed() -> void:
 
 
 # SETTINGS
+
+func _on_reset_scores_button_pressed() -> void:
+	menu_select_sound.play()
+	reset_scores_dialog.popup_centered()
+
+
+func _on_reset_scores_dialog_confirmed() -> void:
+	if SaveManager.reset_high_scores():
+		scores_reset_dialog.popup_centered()
+	else:
+		push_error("Failed to reset high scores")
+		_grab_focus_silently(reset_scores_button)
+
+
+func _on_reset_scores_dialog_canceled() -> void:
+	_grab_focus_silently(reset_scores_button)
+
+
+func _on_reset_scores_button_mouse_entered() -> void:
+	reset_scores_button.grab_focus()
+
+
+func _on_reset_scores_button_focus_entered() -> void:
+	_on_button_focus_entered()
 
 func _on_sound_button_pressed() -> void:
 	var master_bus: int = AudioServer.get_bus_index("Master")
@@ -256,3 +283,7 @@ func _on_previous_time_button_mouse_entered() -> void:
 
 func _on_next_time_button_mouse_entered() -> void:
 	$TrackSelection/TimeOfDaySelection/NextTimeButton.grab_focus()
+
+
+func _on_scores_reset_dialog_confirmed() -> void:
+	_grab_focus_silently(reset_scores_button)

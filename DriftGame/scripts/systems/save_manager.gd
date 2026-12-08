@@ -109,3 +109,12 @@ func update_best_lap_score(track_id: String, score: int) -> bool:
 	tracks[track_id]["best_lap_score"] = score
 
 	return save_game()
+
+
+func reset_high_scores() -> bool:
+	var tracks: Dictionary = save_data["progression"]["tracks"]
+
+	for track_id in tracks:
+		tracks[track_id]["best_lap_score"] = 0
+
+	return save_game()

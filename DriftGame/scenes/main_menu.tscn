@@ -634,6 +634,20 @@ theme_override_styles/hover = ExtResource("4_qtt5u")
 theme_override_styles/focus = ExtResource("4_qtt5u")
 text = "SOUND: ON"
 
+[node name="ResetScoresButton" type="Button" parent="SettingsMenu/SettingsBox" unique_id=301208817]
+custom_minimum_size = Vector2(220, 50)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
+theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
+theme_override_colors/font_hover_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = ExtResource("2_k6d0i")
+theme_override_styles/pressed = ExtResource("4_qtt5u")
+theme_override_styles/hover = ExtResource("4_qtt5u")
+theme_override_styles/focus = ExtResource("4_qtt5u")
+text = "RESET HIGH SCORES"
+
 [node name="BackButton" type="Button" parent="SettingsMenu/SettingsBox" unique_id=442707027]
 custom_minimum_size = Vector2(220, 50)
 layout_mode = 2
@@ -648,6 +662,16 @@ theme_override_styles/hover = ExtResource("4_qtt5u")
 theme_override_styles/disabled = ExtResource("4_qtt5u")
 theme_override_styles/focus = ExtResource("4_qtt5u")
 text = "BACK"
+
+[node name="ResetScoresDialog" type="ConfirmationDialog" parent="SettingsMenu" unique_id=2103485157]
+title = "Reset High Scores"
+ok_button_text = "Reset Scores"
+dialog_text = "Are you sure you want to reset all high scores? This cannot be undone."
+
+[node name="ScoresResetDialog" type="AcceptDialog" parent="SettingsMenu" unique_id=1453524834]
+title = "High Scores Reset"
+ok_button_text = "OK"
+dialog_text = "All high scores have been reset to 0."
 
 [node name="MenuSelectSound" type="AudioStreamPlayer" parent="." unique_id=893936971]
 stream = ExtResource("3_pcvyj")
@@ -709,6 +733,12 @@ pitch_scale = 10.0
 [connection signal="focus_entered" from="SettingsMenu/SettingsBox/SoundButton" to="." method="_on_sound_button_focus_entered"]
 [connection signal="mouse_entered" from="SettingsMenu/SettingsBox/SoundButton" to="." method="_on_sound_button_mouse_entered"]
 [connection signal="pressed" from="SettingsMenu/SettingsBox/SoundButton" to="." method="_on_sound_button_pressed"]
+[connection signal="focus_entered" from="SettingsMenu/SettingsBox/ResetScoresButton" to="." method="_on_sound_button_focus_entered"]
+[connection signal="mouse_entered" from="SettingsMenu/SettingsBox/ResetScoresButton" to="." method="_on_sound_button_mouse_entered"]
+[connection signal="pressed" from="SettingsMenu/SettingsBox/ResetScoresButton" to="." method="_on_reset_scores_button_pressed"]
 [connection signal="focus_entered" from="SettingsMenu/SettingsBox/BackButton" to="." method="_on_back_button_focus_entered"]
 [connection signal="mouse_entered" from="SettingsMenu/SettingsBox/BackButton" to="." method="_on_back_button_mouse_entered"]
 [connection signal="pressed" from="SettingsMenu/SettingsBox/BackButton" to="." method="_on_settings_back_button_pressed"]
+[connection signal="canceled" from="SettingsMenu/ResetScoresDialog" to="." method="_on_reset_scores_dialog_canceled"]
+[connection signal="confirmed" from="SettingsMenu/ResetScoresDialog" to="." method="_on_reset_scores_dialog_confirmed"]
+[connection signal="confirmed" from="SettingsMenu/ScoresResetDialog" to="." method="_on_scores_reset_dialog_confirmed"]
