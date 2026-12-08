@@ -12,11 +12,12 @@ func apply_time_of_day(location: Node3D, is_day: bool) -> void:
 		else:
 			sun.light_energy = 0.0
 
-	# Update sky colours
+	# Update environment lighting.
 	var world_environment: WorldEnvironment = location.get_node_or_null("WorldEnvironment")
 
 	if world_environment and world_environment.environment:
-		var sky: Sky = world_environment.environment.sky
+		var environment: Environment = world_environment.environment
+		var sky: Sky = environment.sky
 
 		if sky and sky.sky_material is ProceduralSkyMaterial:
 			var material: ProceduralSkyMaterial = sky.sky_material
@@ -27,6 +28,17 @@ func apply_time_of_day(location: Node3D, is_day: bool) -> void:
 			else:
 				material.sky_top_color = Color("#030712")
 				material.sky_horizon_color = Color("#101827")
+
+		# Ambient lighting.
+		if is_day:
+			environment.ambient_light_source = Environment.AMBIENT_SOURCE_BG
+			environment.ambient_light_sky_contribution = 1.0
+			environment.ambient_light_energy = 1.0
+		else:
+			environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			environment.ambient_light_color = Color("#7185B0")
+			environment.ambient_light_sky_contribution = 0.0
+			environment.ambient_light_energy = 0.25
 
 	_set_track_lights(location, not is_day)
 
