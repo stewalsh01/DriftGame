@@ -921,7 +921,7 @@ func handle_normal_driving(
 		)
 
 		var low_speed_factor: float = clampf(
-			speed / 2.0,
+			speed / 3.0,
 			0.0,
 			1.0
 		)

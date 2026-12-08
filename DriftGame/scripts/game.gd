@@ -47,6 +47,13 @@ func _ready() -> void:
 	)
 
 	var is_track_mode: bool = start_finish_line != null
+	
+	$TrackProgress.initialize(
+		car,
+		skid_marks.road_path,
+		start_finish_line,
+		skid_marks.road_width
+	)
 
 	# Lap and time panel
 	$HUD/LapInfoPanel.visible = is_track_mode

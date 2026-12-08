@@ -14,6 +14,7 @@ extends Node3D
 @onready var bronze_trophy: VBoxContainer = $"../HUD/TrophyContainer/BronzeTrophy"
 @onready var silver_trophy: VBoxContainer = $"../HUD/TrophyContainer/SilverTrophy"
 @onready var gold_trophy: VBoxContainer = $"../HUD/TrophyContainer/GoldTrophy"
+@onready var track_progress = $"../TrackProgress"
 
 const TROPHY_LOCKED: Color = Color("#252525")
 const TROPHY_BRONZE: Color = Color("#CD7F32")
@@ -35,9 +36,18 @@ var track_id: String = ""
 func _on_car_crossed() -> void:
 	if not lap_running:
 		current_lap = 1
-		lap_time = 0.0
 		lap_running = true
+
+		reset_current_lap()
 	else:
+		# Reject incomplete laps and allow a fresh attempt.
+		if not track_progress.is_lap_complete():
+			print("Lap incomplete - restarting lap")
+
+			drift_scoring.bank_current_drift()
+			reset_current_lap()
+			return
+
 		drift_scoring.bank_current_drift()
 
 		last_lap_score_label.text = "%d" % lap_drift_score
@@ -50,14 +60,23 @@ func _on_car_crossed() -> void:
 				track_id,
 				best_lap_score
 			)
+
 			update_trophies(true)
 
 		current_lap += 1
-		lap_drift_score = 0
-		lap_drift_score_label.text = "0"
-		lap_time = 0.0
+		reset_current_lap()
 
 	lap_label.text = "%d" % current_lap
+
+
+func reset_current_lap() -> void:
+	lap_time = 0.0
+	lap_drift_score = 0
+
+	lap_drift_score_label.text = "0"
+	lap_timer_label.text = "00:00.00"
+
+	track_progress.start_lap()
 
 
 func _physics_process(delta: float) -> void:
