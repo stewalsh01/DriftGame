@@ -27,7 +27,8 @@ var rear_right_spin: Array[Node3D] = []
 
 @onready var car: CharacterBody3D = get_parent()
 
-var wheel_spin: float = 0.0
+var front_wheel_spin: float = 0.0
+var rear_wheel_spin: float = 0.0
 
 
 # ================================================================
@@ -37,7 +38,8 @@ var wheel_spin: float = 0.0
 func update_wheels(
 	delta: float,
 	steering_input: float,
-	forward_speed: float
+	forward_speed: float,
+	handbrake: bool = false
 ) -> void:
 	update_wheel_steering(
 		delta,
@@ -46,7 +48,8 @@ func update_wheels(
 
 	update_wheel_rotation(
 		delta,
-		forward_speed
+		forward_speed,
+		handbrake
 	)
 
 
@@ -110,25 +113,31 @@ func update_wheel_steering(delta: float, steering_input: float) -> void:
 
 func update_wheel_rotation(
 	delta: float,
-	forward_speed: float
+	forward_speed: float,
+	handbrake: bool = false
 ) -> void:
-	wheel_spin += (
+	var spin_amount: float = (
 		forward_speed
 		/ wheel_radius
 		* delta
 	)
 
+	front_wheel_spin += spin_amount
+
+	if not handbrake:
+		rear_wheel_spin += spin_amount
+
 	for wheel: Node3D in front_left_spin:
-		wheel.rotation.x = wheel_spin
+		wheel.rotation.x = front_wheel_spin
 
 	for wheel: Node3D in front_right_spin:
-		wheel.rotation.x = wheel_spin
+		wheel.rotation.x = front_wheel_spin
 
 	for wheel: Node3D in rear_left_spin:
-		wheel.rotation.x = wheel_spin
+		wheel.rotation.x = rear_wheel_spin
 
 	for wheel: Node3D in rear_right_spin:
-		wheel.rotation.x = wheel_spin
+		wheel.rotation.x = rear_wheel_spin
 
 
 # ================================================================

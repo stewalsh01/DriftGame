@@ -466,6 +466,9 @@ func update_throttle_and_brake(delta: float, input: Dictionary, velocity_state: 
 		if drive_state == DriveState.NORMAL:
 			acceleration_amount = get_gear_acceleration(current_gear)
 
+			if input.handbrake and absf(input.steering) <= drift_entry_steering:
+				acceleration_amount *= 0.2
+
 		if drive_state == DriveState.WHEELSPIN and wheelspin_from_launch:
 			acceleration_amount *= launch_acceleration_multiplier
 
@@ -608,6 +611,13 @@ func update_drive_state(delta: float, input: Dictionary, velocity_state: Diction
 			forward_speed,
 			horizontal_velocity
 		)
+
+		if input.handbrake and not launch_charging:
+			horizontal_velocity = apply_drift_handbrake(
+				horizontal_velocity,
+				horizontal_velocity.length(),
+				delta
+			)
 
 	elif drive_state == DriveState.DRIFT:
 		horizontal_velocity = handle_drift(
@@ -845,19 +855,30 @@ func update_visuals_and_effects(delta: float, input: Dictionary) -> void:
 	car_visuals.update_wheels(
 		delta,
 		input.steering,
-		visual_forward_speed
+		visual_forward_speed,
+		are_rear_wheels_locked()
 	)
 
 	# ------------------------------------------------
 	# EFFECTS
 	# ------------------------------------------------
 
+	var handbrake_skidding: bool = (
+		are_rear_wheels_locked()
+		and get_horizontal_velocity().length() > 0.5
+		and is_on_floor()
+	)
+
 	var is_skidding: bool = (
 		drive_state == DriveState.DRIFT
 		or drive_state == DriveState.WHEELSPIN
+		or handbrake_skidding
 	)
 
 	var skid_intensity: float = get_skid_intensity()
+
+	if handbrake_skidding:
+		skid_intensity = maxf(skid_intensity, 0.8)
 
 	car_effects.update_effects(
 		is_skidding,
@@ -1588,6 +1609,17 @@ func enter_normal() -> void:
 # HELPERS
 # ================================================================
 
+func are_rear_wheels_locked() -> bool:
+	return (
+		Input.is_action_pressed("handbrake")
+		and (
+			Input.get_action_strength("accelerate") < 0.1
+			or drive_state == DriveState.DRIFT
+			or launch_charging
+		)
+	)
+	
+	
 func tyre_has_ground(tyre: Marker3D) -> bool:
 	var space_state := get_world_3d().direct_space_state
 

@@ -208,15 +208,21 @@ func update_tyre_audio(
 
 	var drifting: bool = car.drive_state == car.DriveState.DRIFT
 	var wheelspinning: bool = car.drive_state == car.DriveState.WHEELSPIN
+	
+	var handbrake_skidding: bool = (
+		car.are_rear_wheels_locked()
+		and car.get_horizontal_velocity().length() > 0.5
+		and car.is_on_floor()
+	)
 
 	var skid_target: float = 0.0
 	var wheelspin_target: float = 0.0
 	var grass_target: float = 0.0
 
 	if on_grass:
-		if drifting or wheelspinning:
+		if drifting or wheelspinning or handbrake_skidding:
 			grass_target = grass_volume
-	elif drifting:
+	elif drifting or handbrake_skidding:
 		skid_target = skid_volume
 	elif wheelspinning:
 		wheelspin_target = wheelspin_volume
