@@ -1076,8 +1076,10 @@ func handle_drift_modern(
 		drift_angle
 	)
 
-	if counter_steer_amount > 0.0:
-		# Slower counter-steering response at higher speeds.
+	if handbrake and counter_steer_amount > 0.0:
+		modern_counter_steer_input = steering_input
+
+	elif counter_steer_amount > 0.0:
 		var speed_ratio: float = clampf(speed / max_speed, 0.0, 1.0)
 		var response: float = lerpf(8.0, 4.0, speed_ratio)
 
@@ -1086,8 +1088,8 @@ func handle_drift_modern(
 			steering_input,
 			response * delta
 		)
+
 	else:
-		# Keep normal steering responsive.
 		modern_counter_steer_input = steering_input
 
 	rotate_y(
