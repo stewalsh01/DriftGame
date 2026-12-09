@@ -46,6 +46,7 @@ const BODY_TELEPORT_DISTANCE: float = 1.0
 
 var body_roll_pivot: Node3D
 var body_roll_rest_basis: Basis
+var body_pivot_rest_transform: Transform3D
 var body_roll_angle: float = 0.0
 var body_pitch_angle: float = 0.0
 var filtered_pitch: float = 0.0
@@ -300,10 +301,19 @@ func setup_body_roll() -> void:
 	# Use the car's axes even when the imported model is rotated or scaled.
 	body_roll_rest_basis = car_model.global_basis.inverse() * car.global_basis
 	body_roll_pivot.basis = body_roll_rest_basis
+	body_pivot_rest_transform = car.global_transform.affine_inverse() * body_roll_pivot.global_transform
 
 	for visual: Node in car_model.find_children("*", "Node3D", true, false):
 		if visual is MeshInstance3D or visual is Light3D:
 			move_body_roll_visual(visual, wheel_roots)
+
+
+func get_visual_body_transform() -> Transform3D:
+	if body_roll_pivot == null:
+		return car.global_transform
+
+	# Return the car's frame at rest, carried along by the full motion of the body pivot.
+	return body_roll_pivot.global_transform * body_pivot_rest_transform.affine_inverse()
 
 
 func move_body_roll_visual(visual: Node3D, wheel_roots: Array[Node3D]) -> void:

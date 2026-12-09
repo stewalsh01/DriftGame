@@ -24,6 +24,7 @@ extends Node3D
 var chase_position: Vector3
 var chase_rotation: Vector3
 var transitioning: bool = false
+var current_drift_tilt: float = 0.0
 
 var hood_mode: bool = false
 var chase_fov: float
@@ -39,8 +40,7 @@ func _physics_process(delta: float) -> void:
 		return
 	
 	if hood_mode:
-		global_position = target.global_position
-		global_basis = target.global_basis * Basis(Vector3.UP, PI)
+		update_hood_transform()
 		return
 
 	global_position = global_position.lerp(
@@ -52,7 +52,7 @@ func _physics_process(delta: float) -> void:
 		)
 	)
 
-	global_rotation.y = lerp_angle(
+	var yaw := lerp_angle(
 		global_rotation.y,
 		target.global_rotation.y + PI,
 		clampf(
@@ -61,6 +61,7 @@ func _physics_process(delta: float) -> void:
 			1.0
 		)
 	)
+	global_rotation = Vector3(0.0, yaw, 0.0)
 
 	if transitioning:
 		update_transition(delta)
@@ -77,15 +78,17 @@ func update_drift_tilt(delta: float) -> void:
 
 	if drift_tilt_enabled:
 		if target.drive_state == target.DriveState.DRIFT:
-			var drift_angle: float = target.get_drift_angle(
+			var drift_angle: float = absf(target.get_drift_angle(
 				target.get_horizontal_velocity()
-			)
+			))
 
 			var tilt_ratio: float = clampf(
-				absf(drift_angle) / drift_tilt_max_drift_angle,
+				drift_angle / drift_tilt_max_drift_angle,
 				0.0,
 				1.0
 			)
+			# The drive state can remain DRIFT while the car slides straight backward.
+			tilt_ratio *= smoothstep(0.0, target.drift_exit_angle, 180.0 - drift_angle)
 
 			target_tilt = (
 				-target.drift_direction
@@ -93,15 +96,19 @@ func update_drift_tilt(delta: float) -> void:
 				* tilt_ratio
 			)
 
-	chase_camera.rotation.z = lerp_angle(
-		chase_camera.rotation.z,
-		chase_rotation.z + target_tilt,
+	current_drift_tilt = lerpf(
+		current_drift_tilt,
+		target_tilt,
 		clampf(
 			drift_tilt_speed * delta,
 			0.0,
 			1.0
 		)
 	)
+	if target_tilt == 0.0 and is_zero_approx(current_drift_tilt):
+		current_drift_tilt = 0.0
+
+	chase_camera.rotation.z = chase_rotation.z + current_drift_tilt
 
 
 # ================================================================
@@ -109,6 +116,7 @@ func update_drift_tilt(delta: float) -> void:
 # ================================================================
 
 func start_transition(from_camera: Camera3D) -> void:
+	current_drift_tilt = 0.0
 	chase_camera.global_transform = from_camera.global_transform
 
 	chase_camera.make_current()
@@ -158,8 +166,7 @@ func enable_hood_camera() -> void:
 	hood_mode = true
 	transitioning = false
 
-	global_position = target.global_position
-	global_basis = target.global_basis * Basis(Vector3.UP, PI)
+	update_hood_transform()
 
 	chase_camera.position = hood_position
 	chase_camera.rotation_degrees = hood_rotation_degrees
@@ -167,9 +174,18 @@ func enable_hood_camera() -> void:
 	chase_camera.make_current()
 
 
+func update_hood_transform() -> void:
+	var visual_body: Transform3D = target.get_node("CarVisuals").get_visual_body_transform()
+	global_transform = visual_body * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+
+
 func disable_hood_camera() -> void:
+	if hood_mode and target != null:
+		global_rotation = Vector3(0.0, target.global_rotation.y + PI, 0.0)
+
 	hood_mode = false
 	transitioning = false
+	current_drift_tilt = 0.0
 
 	chase_camera.position = chase_position
 	chase_camera.rotation = chase_rotation
