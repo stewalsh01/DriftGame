@@ -14,6 +14,25 @@ const CarVisualSettings = preload(
 @export var wheel_steer_speed: float = 10.0
 @export var wheel_radius: float = 0.30
 
+@export_category("Visual Body Roll")
+
+@export var body_roll_enabled: bool = true
+@export_range(0.0, 10.0, 0.1, "suffix:°")
+var body_roll_max_degrees: float = 4.0
+@export_range(0.1, 30.0, 0.1)
+var body_roll_response: float = 8.0
+@export_range(0.1, 100.0, 0.1, "or_greater")
+var full_roll_acceleration: float = 18.0
+
+const ROLL_TELEPORT_DISTANCE: float = 1.0
+
+var body_roll_pivot: Node3D
+var body_roll_rest_basis: Basis
+var body_roll_angle: float = 0.0
+var roll_has_velocity_sample: bool = false
+var roll_previous_velocity: Vector3
+var roll_previous_position: Vector3
+
 var visual_config: Dictionary
 var car_model: Node3D
 
@@ -237,7 +256,87 @@ func _ready() -> void:
 
 				subaru_brake_material.emission_enabled = true
 				subaru_brake_material.emission = Color("#FF2020")
-	
+
+	setup_body_roll.call_deferred()
+
+
+func setup_body_roll() -> void:
+	var wheel_roots: Array[Node3D] = []
+	for wheel_name: String in visual_config.get("body_roll_wheel_roots", []):
+		var wheel := find_visual_node(wheel_name)
+		if wheel == null:
+			push_warning("Body roll wheel branch missing: " + wheel_name)
+			return
+		wheel_roots.append(wheel)
+
+	if wheel_roots.is_empty():
+		return
+
+	body_roll_pivot = Node3D.new()
+	body_roll_pivot.name = "BodyRollPivot"
+	car_model.add_child(body_roll_pivot)
+	# Use the car's axes even when the imported model is rotated or scaled.
+	body_roll_rest_basis = car_model.global_basis.inverse() * car.global_basis
+	body_roll_pivot.basis = body_roll_rest_basis
+
+	for visual: Node in car_model.find_children("*", "Node3D", true, false):
+		if visual is MeshInstance3D or visual is Light3D:
+			move_body_roll_visual(visual, wheel_roots)
+
+
+func move_body_roll_visual(visual: Node3D, wheel_roots: Array[Node3D]) -> void:
+	if body_roll_pivot.is_ancestor_of(visual):
+		return
+
+	for wheel: Node3D in wheel_roots:
+		if visual == wheel or wheel.is_ancestor_of(visual) or visual.is_ancestor_of(wheel):
+			return
+
+	var rest_transform := (
+		body_roll_pivot.global_transform.affine_inverse() * visual.global_transform
+	)
+	visual.reparent(body_roll_pivot, false)
+	visual.transform = rest_transform
+
+
+func update_body_roll(delta: float, movement_velocity: Vector3) -> void:
+	if body_roll_pivot == null:
+		return
+
+	if not body_roll_enabled:
+		body_roll_angle = 0.0
+		body_roll_pivot.basis = body_roll_rest_basis
+		roll_has_velocity_sample = false
+		return
+
+	movement_velocity.y = 0.0
+	# Detect pose changes outside move_and_slide without counting the tick's travel.
+	var movement_start := car.global_position - car.get_position_delta()
+	var teleported := roll_has_velocity_sample and (
+		movement_start.distance_to(roll_previous_position) > ROLL_TELEPORT_DISTANCE
+	)
+	# Drop contact impulses and resume with a fresh velocity sample.
+	var can_sample := car.is_on_floor() and not car.is_on_wall() and not car.is_on_ceiling()
+	var target_roll: float = 0.0
+
+	if teleported:
+		body_roll_angle = 0.0
+	elif can_sample and roll_has_velocity_sample:
+		var right := Vector3.UP.cross(car.get_forward())
+		var lateral_acceleration := (movement_velocity - roll_previous_velocity).dot(right) / delta
+		target_roll = deg_to_rad(body_roll_max_degrees) * clampf(
+			lateral_acceleration / full_roll_acceleration, -1.0, 1.0
+		)
+
+	roll_previous_position = car.global_position
+	roll_previous_velocity = movement_velocity
+	roll_has_velocity_sample = can_sample and not teleported
+
+	var weight := 1.0 - exp(-body_roll_response * delta)
+	body_roll_angle = lerpf(body_roll_angle, target_roll, weight)
+	body_roll_pivot.basis = body_roll_rest_basis * Basis(Vector3.BACK, body_roll_angle)
+
+
 func find_visual_node(node_name: String) -> Node3D:
 	if car_model == null or node_name.is_empty():
 		return null

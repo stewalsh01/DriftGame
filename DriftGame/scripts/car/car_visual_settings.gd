@@ -46,6 +46,7 @@ const CAR_TEMPLATE := {
 
 const CAR_2 := {
 	"model_node": "Car2",
+	"body_roll_wheel_roots": ["FL", "FR", "BL", "BR"],
 	"steer_axis": "z",
 
 	"front_left_steer": "FL",
@@ -88,6 +89,12 @@ const CAR_2 := {
 
 const CAR_3 := {
 	"model_node": "Subaru_BRZ_Optimised",
+	"body_roll_wheel_roots": [
+		"SUBARU_BRZ_TS",
+		"SUBARU_BRZ_TS_001",
+		"SUBARU_BRZ_TS_002",
+		"SUBARU_BRZ_TS_003"
+	],
 	"steer_axis": "z",
 
 	"front_left_steer": "FL_Steer",
