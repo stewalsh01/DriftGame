@@ -24,14 +24,36 @@ var body_roll_response: float = 8.0
 @export_range(0.1, 100.0, 0.1, "or_greater")
 var full_roll_acceleration: float = 18.0
 
-const ROLL_TELEPORT_DISTANCE: float = 1.0
+@export_category("Visual Body Pitch")
+
+@export var body_pitch_enabled: bool = true
+@export_range(0.0, 10.0, 0.1, "suffix:°")
+var maximum_acceleration_pitch: float = 1.5
+@export_range(0.0, 10.0, 0.1, "suffix:°")
+var maximum_braking_pitch: float = 3.0
+@export_range(0.1, 30.0, 0.1)
+var body_pitch_response: float = 6.0
+@export_range(0.1, 30.0, 0.1)
+var body_pitch_recovery_response: float = 3.0
+@export_range(0.1, 100.0, 0.1, "or_greater")
+var acceleration_for_full_pitch: float = 6.0
+@export_range(0.1, 100.0, 0.1, "or_greater")
+var braking_deceleration_for_full_pitch: float = 10.0
+@export_range(0.0, 1.0, 0.01)
+var sustained_pitch_fraction: float = 0.2
+
+const BODY_TELEPORT_DISTANCE: float = 1.0
 
 var body_roll_pivot: Node3D
 var body_roll_rest_basis: Basis
 var body_roll_angle: float = 0.0
-var roll_has_velocity_sample: bool = false
-var roll_previous_velocity: Vector3
-var roll_previous_position: Vector3
+var body_pitch_angle: float = 0.0
+var filtered_pitch: float = 0.0
+var settled_pitch: float = 0.0
+var roll_was_enabled: bool = false
+var has_body_velocity_sample: bool = false
+var previous_body_velocity: Vector3
+var previous_body_position: Vector3
 
 var visual_config: Dictionary
 var car_model: Node3D
@@ -299,42 +321,102 @@ func move_body_roll_visual(visual: Node3D, wheel_roots: Array[Node3D]) -> void:
 	visual.transform = rest_transform
 
 
-func update_body_roll(delta: float, movement_velocity: Vector3) -> void:
+func update_body_attitude(delta: float, movement_velocity: Vector3) -> void:
 	if body_roll_pivot == null:
 		return
 
-	if not body_roll_enabled:
+	if not body_roll_enabled and not body_pitch_enabled:
 		body_roll_angle = 0.0
 		body_roll_pivot.basis = body_roll_rest_basis
-		roll_has_velocity_sample = false
+		reset_body_pitch()
+		roll_was_enabled = false
+		has_body_velocity_sample = false
 		return
 
 	movement_velocity.y = 0.0
 	# Detect pose changes outside move_and_slide without counting the tick's travel.
 	var movement_start := car.global_position - car.get_position_delta()
-	var teleported := roll_has_velocity_sample and (
-		movement_start.distance_to(roll_previous_position) > ROLL_TELEPORT_DISTANCE
+	var teleported := has_body_velocity_sample and (
+		movement_start.distance_to(previous_body_position) > BODY_TELEPORT_DISTANCE
 	)
 	# Drop contact impulses and resume with a fresh velocity sample.
 	var can_sample := car.is_on_floor() and not car.is_on_wall() and not car.is_on_ceiling()
 	var target_roll: float = 0.0
+	var requested_pitch: float = 0.0
 
 	if teleported:
 		body_roll_angle = 0.0
-	elif can_sample and roll_has_velocity_sample:
-		var right := Vector3.UP.cross(car.get_forward())
-		var lateral_acceleration := (movement_velocity - roll_previous_velocity).dot(right) / delta
-		target_roll = deg_to_rad(body_roll_max_degrees) * clampf(
-			lateral_acceleration / full_roll_acceleration, -1.0, 1.0
-		)
+		reset_body_pitch()
+	elif can_sample and has_body_velocity_sample:
+		var forward: Vector3 = car.get_forward()
+		var velocity_change := movement_velocity - previous_body_velocity
+		if body_roll_enabled and roll_was_enabled:
+			var right := Vector3.UP.cross(forward)
+			var lateral_acceleration := velocity_change.dot(right) / delta
+			target_roll = deg_to_rad(body_roll_max_degrees) * clampf(
+				lateral_acceleration / full_roll_acceleration, -1.0, 1.0
+			)
+		if body_pitch_enabled:
+			requested_pitch = get_requested_pitch(
+				velocity_change.dot(forward) / delta,
+				previous_body_velocity.dot(forward)
+			)
 
-	roll_previous_position = car.global_position
-	roll_previous_velocity = movement_velocity
-	roll_has_velocity_sample = can_sample and not teleported
+	previous_body_position = car.global_position
+	previous_body_velocity = movement_velocity
+	has_body_velocity_sample = can_sample and not teleported
+	roll_was_enabled = body_roll_enabled
 
-	var weight := 1.0 - exp(-body_roll_response * delta)
-	body_roll_angle = lerpf(body_roll_angle, target_roll, weight)
+	if body_roll_enabled:
+		var weight := 1.0 - exp(-body_roll_response * delta)
+		body_roll_angle = lerpf(body_roll_angle, target_roll, weight)
+	else:
+		body_roll_angle = 0.0
+
+	if body_pitch_enabled:
+		update_body_pitch(delta, requested_pitch)
+	else:
+		reset_body_pitch()
+
 	body_roll_pivot.basis = body_roll_rest_basis * Basis(Vector3.BACK, body_roll_angle)
+	if body_pitch_angle != 0.0:
+		body_roll_pivot.basis *= Basis(Vector3.RIGHT, body_pitch_angle)
+
+
+func get_requested_pitch(longitudinal_acceleration: float, prior_forward_speed: float) -> float:
+	var braking := longitudinal_acceleration * prior_forward_speed < 0.0
+	var max_degrees := maximum_braking_pitch if braking else maximum_acceleration_pitch
+	var sensitivity := (
+		braking_deceleration_for_full_pitch if braking else acceleration_for_full_pitch
+	)
+	return -deg_to_rad(max_degrees) * clampf(longitudinal_acceleration / sensitivity, -1.0, 1.0)
+
+
+func update_body_pitch(delta: float, requested_pitch: float) -> void:
+	# Smooth brief acceleration changes before applying the weight transfer.
+	var input_weight := 1.0 - exp(-2.0 * body_pitch_response * delta)
+	var recovery_weight := 1.0 - exp(-body_pitch_recovery_response * delta)
+	filtered_pitch = lerpf(filtered_pitch, requested_pitch, input_weight)
+	settled_pitch = lerpf(settled_pitch, filtered_pitch, recovery_weight)
+
+	# Reduce sustained pitch without turning recovery into a lean in the opposite direction.
+	var direction := signf(filtered_pitch)
+	var settled_magnitude := maxf(settled_pitch * direction, 0.0)
+	var target_magnitude := maxf(
+		absf(filtered_pitch) - settled_magnitude * (1.0 - sustained_pitch_fraction),
+		0.0
+	)
+	var target_pitch := direction * target_magnitude
+	var weight := recovery_weight
+	if absf(target_pitch) > absf(body_pitch_angle):
+		weight = 1.0 - exp(-body_pitch_response * delta)
+	body_pitch_angle = lerpf(body_pitch_angle, target_pitch, weight)
+
+
+func reset_body_pitch() -> void:
+	body_pitch_angle = 0.0
+	filtered_pitch = 0.0
+	settled_pitch = 0.0
 
 
 func find_visual_node(node_name: String) -> Node3D:

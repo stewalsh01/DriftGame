@@ -865,7 +865,7 @@ func update_visuals_and_effects(delta: float, input: Dictionary) -> void:
 		visual_forward_speed,
 		are_rear_wheels_locked()
 	)
-	car_visuals.update_body_roll(delta, get_real_velocity())
+	car_visuals.update_body_attitude(delta, get_real_velocity())
 
 	# ------------------------------------------------
 	# EFFECTS
