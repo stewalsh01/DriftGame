@@ -19,6 +19,7 @@ const STEERING_PIVOT_OFFSET: Vector3 = Vector3(0.0, 0.0, -1.1)
 
 const TYRE_RAYCAST_UP: float = 0.1
 const TYRE_RAYCAST_DOWN: float = 0.15
+const AIRBORNE_LANDING_PROBE_DEPTH: float = 2.0
 
 const NEUTRAL_SPEED_THRESHOLD: float = 0.2
 const NEUTRAL_TIMER_DURATION: float = 2.0
@@ -27,13 +28,6 @@ const EDGE_TIPPING_SPEED_DEG: float = 30.0
 const GROUND_ALIGNMENT_SPEED: float = 6.0
 const GROUND_ALIGNMENT_SPEED_FAST: float = 8.0   # Faster alignment at high speed (reduced from 12)
 const GROUND_ALIGNMENT_SPEED_SLOW: float = 4.0   # Slower for smooth hills (increased from 3)
-
-# Airborne & Landing
-const AIR_PITCH_CONTROL: float = 0.4      # How much control in air (reduced)
-const AIR_ROLL_CONTROL: float = 0.3       # Roll control in air (reduced)
-const LANDING_DAMPENING: float = 0.7      # Softens landings (less aggressive)
-const SUSPENSION_RESPONSE: float = 12.0   # How fast suspension reacts (faster)
-const MAX_LANDING_ROTATION: float = 0.25  # Max rotation adjust on landing (increased)
 
 const DONUT_ROTATION_ACCEL: float = 3.0
 const DONUT_ROTATION_MAX: float = 2.8
@@ -58,7 +52,25 @@ enum DriftPhysicsMode {
 
 @export var drift_physics_mode: DriftPhysicsMode = DriftPhysicsMode.MODERN
 
-@export_category("Ground Physics")
+@export_category("Airborne Physics")
+
+@export_range(0.1, 50.0, 0.1, "or_greater", "suffix:m/s²")
+var airborne_gravity: float = 16.0
+@export_range(0.0, 0.2, 0.001, "suffix:s")
+var airborne_confirmation_time: float = 0.033
+@export var airborne_nose_pitch_enabled: bool = true
+@export_range(0.0, 20.0, 0.1, "suffix:°")
+var maximum_nose_down_angle: float = 8.0
+@export_range(0.1, 30.0, 0.1)
+var airborne_pitch_response: float = 3.0
+@export_range(0.1, 40.0, 0.1, "or_greater", "suffix:m/s")
+var descent_speed_for_full_pitch: float = 8.0
+
+enum GroundContact {
+	GROUNDED,
+	CONTACT_LOST,
+	AIRBORNE
+}
 
 # ================================================================
 # DRIVE STATES
@@ -77,6 +89,7 @@ enum DriveState {
 @onready var car_visuals: Node = $CarVisuals
 @onready var car_effects: Node = $CarEffects
 @onready var car_audio: Node = $CarAudio
+@onready var chassis_collision: CollisionShape3D = $CollisionShape3D
 
 @onready var front_left: Marker3D = $FrontLeftTyre
 @onready var front_right: Marker3D = $FrontRightTyre
@@ -212,10 +225,15 @@ var wheelspin_timer: float = 0.0
 # Drift exit grace period
 var drift_exit_grace_timer: float = 0.0
 
-# Airborne tracking (simplified)
-var was_airborne: bool = false
-var airborne_time: float = 0.0
-var last_ground_normal: Vector3 = Vector3.UP
+var ground_contact: GroundContact = GroundContact.CONTACT_LOST
+var unsupported_time: float = 0.0
+var ground_travel_vertical_velocity: float = 0.0
+var takeoff_basis: Basis
+var airborne_nose_pitch: float = 0.0
+## Signed vertical velocity immediately before the most recent confirmed landing, in m/s.
+var last_landing_vertical_velocity: float = 0.0
+var has_previous_physics_transform: bool = false
+var previous_physics_transform: Transform3D
 
 # ================================================================
 # DISPLAY RPM CONFIGURATION
@@ -383,7 +401,34 @@ func _ready() -> void:
 # ================================================================
 
 func _physics_process(delta: float) -> void:
+	if (
+		has_previous_physics_transform
+		and not global_transform.is_equal_approx(previous_physics_transform)
+	):
+		reset_airborne_state()
+
+	if not has_previous_physics_transform:
+		takeoff_basis = global_basis
+
 	var input_state = gather_input()
+	if ground_contact == GroundContact.GROUNDED:
+		update_grounded_driving(delta, input_state)
+	else:
+		velocity.y -= airborne_gravity * delta
+		if ground_contact == GroundContact.AIRBORNE:
+			update_airborne_nose_pitch(delta)
+
+	var pre_contact_vertical_velocity := velocity.y
+	move_and_slide()
+	update_ground_contact(delta, pre_contact_vertical_velocity)
+
+	speed_kmh = get_horizontal_velocity().length() * 3.6
+	update_visuals_and_effects(delta, input_state)
+	previous_physics_transform = global_transform
+	has_previous_physics_transform = true
+
+
+func update_grounded_driving(delta: float, input_state: Dictionary) -> void:
 	var velocity_state = calculate_velocity_state(input_state)
 
 	var horizontal_velocity = velocity_state.horizontal_velocity
@@ -393,8 +438,7 @@ func _physics_process(delta: float) -> void:
 	update_rpm_and_display(delta, input_state, velocity_state)
 	update_gearbox(delta, input_state, velocity_state)
 
-	apply_physics_and_movement(delta, input_state, horizontal_velocity)
-	update_visuals_and_effects(delta, input_state)
+	apply_grounded_velocity(delta, input_state, horizontal_velocity)
 
 # ================================================================
 # INPUT GATHERING
@@ -807,7 +851,7 @@ func update_gearbox(delta: float, input: Dictionary, velocity_state: Dictionary)
 # PHYSICS & MOVEMENT APPLICATION
 # ================================================================
 
-func apply_physics_and_movement(delta: float, input: Dictionary, horizontal_velocity: Vector3) -> void:
+func apply_grounded_velocity(delta: float, input: Dictionary, horizontal_velocity: Vector3) -> void:
 	# ------------------------------------------------
 	# APPLY VELOCITY
 	# ------------------------------------------------
@@ -815,34 +859,22 @@ func apply_physics_and_movement(delta: float, input: Dictionary, horizontal_velo
 	velocity.x = horizontal_velocity.x
 	velocity.z = horizontal_velocity.z
 
-	if is_on_floor():
-		if not input.normal_brake:
-			var slope_gravity: Vector3 = (
-				Vector3.DOWN * GRAVITY
-			).slide(get_floor_normal())
+	if input.normal_brake:
+		velocity.y = 0.0
+		return
 
-			var car_forward: Vector3 = get_ground_forward()
+	var slope_gravity: Vector3 = (
+		Vector3.DOWN * GRAVITY
+	).slide(get_floor_normal())
 
-			var forward_slope_force: Vector3 = (
-				car_forward
-				* slope_gravity.dot(car_forward)
-			)
+	var car_forward: Vector3 = get_ground_forward()
 
-			velocity += forward_slope_force * delta
-		else:
-			velocity.y = 0.0
-	else:
-		velocity.y -= GRAVITY * delta
+	var forward_slope_force: Vector3 = (
+		car_forward
+		* slope_gravity.dot(car_forward)
+	)
 
-	move_and_slide()
-
-	handle_airborne_physics(delta)
-
-	align_to_ground(delta)
-
-	apply_edge_tipping(delta)
-
-	speed_kmh = get_horizontal_velocity().length() * 3.6
+	velocity += forward_slope_force * delta
 
 # ================================================================
 # VISUALS & EFFECTS UPDATE
@@ -1649,20 +1681,114 @@ func tyre_has_ground(tyre: Marker3D) -> bool:
 
 	return not result.is_empty()
 
-func handle_airborne_physics(delta: float) -> void:
-	"""
-	Handle physics while airborne - SIMPLIFIED to prevent glitches
-	"""
-	var current_airborne: bool = not is_on_floor()
+func update_ground_contact(delta: float, pre_contact_vertical_velocity: float) -> void:
+	if is_on_floor():
+		var landed := ground_contact == GroundContact.AIRBORNE
+		if landed:
+			last_landing_vertical_velocity = pre_contact_vertical_velocity
 
-	# Track airborne state
-	if current_airborne:
-		airborne_time += delta
-	else:
-		airborne_time = 0.0
+		ground_contact = GroundContact.GROUNDED
+		unsupported_time = 0.0
+		airborne_nose_pitch = 0.0
+		sample_ground_travel()
+		align_to_ground(delta)
+		if not landed:
+			apply_edge_tipping(delta)
+		return
 
-	# Update airborne state
-	was_airborne = current_airborne
+	if ground_contact == GroundContact.GROUNDED:
+		ground_contact = GroundContact.CONTACT_LOST
+		takeoff_basis = global_basis
+		if not is_on_wall() and not is_on_ceiling():
+			velocity.y = ground_travel_vertical_velocity
+		ground_travel_vertical_velocity = 0.0
+
+	unsupported_time += delta
+	if (
+		ground_contact == GroundContact.CONTACT_LOST
+		and unsupported_time >= airborne_confirmation_time
+	):
+		ground_contact = GroundContact.AIRBORNE
+		last_landing_vertical_velocity = 0.0
+
+
+func update_airborne_nose_pitch(delta: float) -> void:
+	if not airborne_nose_pitch_enabled:
+		if airborne_nose_pitch != 0.0:
+			global_basis = takeoff_basis
+			airborne_nose_pitch = 0.0
+		return
+
+	if velocity.y >= 0.0:
+		return
+
+	var max_pitch := deg_to_rad(maximum_nose_down_angle)
+	var descent_ratio := clampf(-velocity.y / descent_speed_for_full_pitch, 0.0, 1.0)
+	var space := get_world_3d().direct_space_state
+	var downward := PhysicsRayQueryParameters3D.create(
+		global_position,
+		global_position - up_direction * AIRBORNE_LANDING_PROBE_DEPTH,
+		collision_mask,
+		[get_rid()]
+	)
+	var surface := space.intersect_ray(downward)
+
+	# Limit the total nose-down attitude against level ground and any nearby landing slope.
+	var level_pitch := get_takeoff_pitch_above(up_direction)
+	var pitch_limit := maxf(max_pitch + level_pitch, 0.0)
+	if not surface.is_empty():
+		var surface_normal: Vector3 = surface.normal
+		if surface_normal.dot(up_direction) >= cos(floor_max_angle):
+			var slope_pitch := get_takeoff_pitch_above(surface_normal)
+			pitch_limit = minf(pitch_limit, maxf(max_pitch + slope_pitch, 0.0))
+
+	var target_pitch := minf(max_pitch * descent_ratio, pitch_limit)
+	var weight := 1.0 - exp(-airborne_pitch_response * delta)
+	var next_pitch := lerpf(airborne_nose_pitch, target_pitch, weight)
+	if is_equal_approx(next_pitch, airborne_nose_pitch):
+		return
+
+	var next_basis := takeoff_basis * Basis(Vector3.RIGHT, next_pitch)
+	# Test only the rotation at the current position. Movement still resolves floor contact.
+	var clearance := PhysicsShapeQueryParameters3D.new()
+	clearance.shape = chassis_collision.shape
+	clearance.transform = Transform3D(next_basis, global_position) * chassis_collision.transform
+	clearance.collision_mask = collision_mask
+	clearance.exclude = [get_rid()]
+	if not space.intersect_shape(clearance, 1).is_empty():
+		return
+
+	airborne_nose_pitch = next_pitch
+	global_basis = next_basis
+
+
+func get_takeoff_pitch_above(normal: Vector3) -> float:
+	return atan2(takeoff_basis.z.dot(normal), takeoff_basis.y.dot(normal))
+
+
+func sample_ground_travel() -> void:
+	ground_travel_vertical_velocity = 0.0
+	if is_on_wall() or is_on_ceiling():
+		return
+
+	var normal := get_floor_normal()
+	var travel := get_real_velocity()
+	# Bound measured vertical travel by the road tangent so a snap or step cannot add lift.
+	var horizontal_travel := Vector3(travel.x, 0.0, travel.z)
+	var tangent_vertical := -normal.dot(horizontal_travel) / normal.y
+	ground_travel_vertical_velocity = clampf(
+		travel.y, minf(tangent_vertical, 0.0), maxf(tangent_vertical, 0.0)
+	)
+
+
+func reset_airborne_state() -> void:
+	ground_contact = GroundContact.CONTACT_LOST
+	unsupported_time = 0.0
+	ground_travel_vertical_velocity = 0.0
+	last_landing_vertical_velocity = 0.0
+	airborne_nose_pitch = 0.0
+	velocity = Vector3.ZERO
+	has_previous_physics_transform = false
 
 
 func apply_edge_tipping(delta: float) -> void:
@@ -1699,7 +1825,6 @@ func align_to_ground(delta: float) -> void:
 		return
 
 	var floor_normal: Vector3 = get_floor_normal()
-	last_ground_normal = floor_normal
 
 	var forward: Vector3 = global_transform.basis.z
 	forward = forward.slide(floor_normal).normalized()
