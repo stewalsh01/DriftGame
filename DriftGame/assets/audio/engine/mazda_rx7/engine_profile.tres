@@ -1,0 +1,51 @@
+[gd_resource type="Resource" load_steps=38 format=3]
+
+[ext_resource type="Script" path="res://DriftGame/scripts/car/engine_sound_profile.gd" id="1_profile"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_on_900.wav" id="engine_on_900"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_on_1400.wav" id="engine_on_1400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_on_2100.wav" id="engine_on_2100"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_on_3100.wav" id="engine_on_3100"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_on_4300.wav" id="engine_on_4300"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_on_5600.wav" id="engine_on_5600"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_on_6900.wav" id="engine_on_6900"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_on_8400.wav" id="engine_on_8400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_off_900.wav" id="engine_off_900"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_off_1400.wav" id="engine_off_1400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_off_2100.wav" id="engine_off_2100"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_off_3100.wav" id="engine_off_3100"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_off_4300.wav" id="engine_off_4300"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_off_5600.wav" id="engine_off_5600"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_off_6900.wav" id="engine_off_6900"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/engine_off_8400.wav" id="engine_off_8400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_on_900.wav" id="exhaust_on_900"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_on_1400.wav" id="exhaust_on_1400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_on_2100.wav" id="exhaust_on_2100"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_on_3100.wav" id="exhaust_on_3100"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_on_4300.wav" id="exhaust_on_4300"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_on_5600.wav" id="exhaust_on_5600"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_on_6900.wav" id="exhaust_on_6900"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_on_8400.wav" id="exhaust_on_8400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_off_900.wav" id="exhaust_off_900"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_off_1400.wav" id="exhaust_off_1400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_off_2100.wav" id="exhaust_off_2100"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_off_3100.wav" id="exhaust_off_3100"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_off_4300.wav" id="exhaust_off_4300"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_off_5600.wav" id="exhaust_off_5600"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_off_6900.wav" id="exhaust_off_6900"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/exhaust_off_8400.wav" id="exhaust_off_8400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/turbo.wav" id="turbo"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/blow_off.wav" id="blow_off"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/reverse_whine.wav" id="reverse_whine"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/mazda_rx7/shift.wav" id="shift"]
+
+[resource]
+script = ExtResource("1_profile")
+rpms = PackedFloat32Array(900, 1400, 2100, 3100, 4300, 5600, 6900, 8400)
+engine_on = Array[AudioStreamWAV]([ExtResource("engine_on_900"), ExtResource("engine_on_1400"), ExtResource("engine_on_2100"), ExtResource("engine_on_3100"), ExtResource("engine_on_4300"), ExtResource("engine_on_5600"), ExtResource("engine_on_6900"), ExtResource("engine_on_8400")])
+engine_off = Array[AudioStreamWAV]([ExtResource("engine_off_900"), ExtResource("engine_off_1400"), ExtResource("engine_off_2100"), ExtResource("engine_off_3100"), ExtResource("engine_off_4300"), ExtResource("engine_off_5600"), ExtResource("engine_off_6900"), ExtResource("engine_off_8400")])
+exhaust_on = Array[AudioStreamWAV]([ExtResource("exhaust_on_900"), ExtResource("exhaust_on_1400"), ExtResource("exhaust_on_2100"), ExtResource("exhaust_on_3100"), ExtResource("exhaust_on_4300"), ExtResource("exhaust_on_5600"), ExtResource("exhaust_on_6900"), ExtResource("exhaust_on_8400")])
+exhaust_off = Array[AudioStreamWAV]([ExtResource("exhaust_off_900"), ExtResource("exhaust_off_1400"), ExtResource("exhaust_off_2100"), ExtResource("exhaust_off_3100"), ExtResource("exhaust_off_4300"), ExtResource("exhaust_off_5600"), ExtResource("exhaust_off_6900"), ExtResource("exhaust_off_8400")])
+turbo = ExtResource("turbo")
+blow_off = ExtResource("blow_off")
+reverse_whine = ExtResource("reverse_whine")
+shift = ExtResource("shift")

@@ -1,0 +1,51 @@
+[gd_resource type="Resource" load_steps=38 format=3]
+
+[ext_resource type="Script" path="res://DriftGame/scripts/car/engine_sound_profile.gd" id="1_profile"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_on_850.wav" id="engine_on_850"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_on_1350.wav" id="engine_on_1350"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_on_2050.wav" id="engine_on_2050"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_on_3000.wav" id="engine_on_3000"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_on_4150.wav" id="engine_on_4150"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_on_5400.wav" id="engine_on_5400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_on_6600.wav" id="engine_on_6600"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_on_7800.wav" id="engine_on_7800"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_off_850.wav" id="engine_off_850"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_off_1350.wav" id="engine_off_1350"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_off_2050.wav" id="engine_off_2050"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_off_3000.wav" id="engine_off_3000"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_off_4150.wav" id="engine_off_4150"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_off_5400.wav" id="engine_off_5400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_off_6600.wav" id="engine_off_6600"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/engine_off_7800.wav" id="engine_off_7800"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_on_850.wav" id="exhaust_on_850"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_on_1350.wav" id="exhaust_on_1350"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_on_2050.wav" id="exhaust_on_2050"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_on_3000.wav" id="exhaust_on_3000"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_on_4150.wav" id="exhaust_on_4150"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_on_5400.wav" id="exhaust_on_5400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_on_6600.wav" id="exhaust_on_6600"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_on_7800.wav" id="exhaust_on_7800"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_off_850.wav" id="exhaust_off_850"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_off_1350.wav" id="exhaust_off_1350"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_off_2050.wav" id="exhaust_off_2050"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_off_3000.wav" id="exhaust_off_3000"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_off_4150.wav" id="exhaust_off_4150"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_off_5400.wav" id="exhaust_off_5400"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_off_6600.wav" id="exhaust_off_6600"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/exhaust_off_7800.wav" id="exhaust_off_7800"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/turbo.wav" id="turbo"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/blow_off.wav" id="blow_off"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/reverse_whine.wav" id="reverse_whine"]
+[ext_resource type="AudioStreamWAV" path="res://DriftGame/assets/audio/engine/subaru_brz/shift.wav" id="shift"]
+
+[resource]
+script = ExtResource("1_profile")
+rpms = PackedFloat32Array(850, 1350, 2050, 3000, 4150, 5400, 6600, 7800)
+engine_on = Array[AudioStreamWAV]([ExtResource("engine_on_850"), ExtResource("engine_on_1350"), ExtResource("engine_on_2050"), ExtResource("engine_on_3000"), ExtResource("engine_on_4150"), ExtResource("engine_on_5400"), ExtResource("engine_on_6600"), ExtResource("engine_on_7800")])
+engine_off = Array[AudioStreamWAV]([ExtResource("engine_off_850"), ExtResource("engine_off_1350"), ExtResource("engine_off_2050"), ExtResource("engine_off_3000"), ExtResource("engine_off_4150"), ExtResource("engine_off_5400"), ExtResource("engine_off_6600"), ExtResource("engine_off_7800")])
+exhaust_on = Array[AudioStreamWAV]([ExtResource("exhaust_on_850"), ExtResource("exhaust_on_1350"), ExtResource("exhaust_on_2050"), ExtResource("exhaust_on_3000"), ExtResource("exhaust_on_4150"), ExtResource("exhaust_on_5400"), ExtResource("exhaust_on_6600"), ExtResource("exhaust_on_7800")])
+exhaust_off = Array[AudioStreamWAV]([ExtResource("exhaust_off_850"), ExtResource("exhaust_off_1350"), ExtResource("exhaust_off_2050"), ExtResource("exhaust_off_3000"), ExtResource("exhaust_off_4150"), ExtResource("exhaust_off_5400"), ExtResource("exhaust_off_6600"), ExtResource("exhaust_off_7800")])
+turbo = ExtResource("turbo")
+blow_off = ExtResource("blow_off")
+reverse_whine = ExtResource("reverse_whine")
+shift = ExtResource("shift")
