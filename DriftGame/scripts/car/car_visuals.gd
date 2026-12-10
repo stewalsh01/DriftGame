@@ -83,6 +83,9 @@ func update_wheels(
 	forward_speed: float,
 	handbrake: bool = false
 ) -> void:
+	if reverse_light_assembly != null:
+		reverse_light_assembly.visible = car.current_gear == -1
+
 	update_wheel_steering(
 		delta,
 		steering_input
@@ -190,6 +193,15 @@ func update_wheel_rotation(
 @export var tail_light_energy: float = 0.4
 @export var brake_light_energy: float = 2.0
 
+@export_category("Reverse Lights")
+@export_range(0.0, 3.0, 0.05)
+var reverse_light_intensity: float = 0.5
+@export_range(0.2, 8.0, 0.1, "suffix:m")
+var reverse_light_range: float = 3.0
+@export_range(0.0, 1.5, 0.05)
+var reverse_light_glow: float = 0.25
+
+var reverse_light_assembly: Node3D
 var brake_lights: Array[Node3D] = []
 var headlights: Array[SpotLight3D] = []
 
@@ -306,6 +318,57 @@ func setup_body_roll() -> void:
 	for visual: Node in car_model.find_children("*", "Node3D", true, false):
 		if visual is MeshInstance3D or visual is Light3D:
 			move_body_roll_visual(visual, wheel_roots)
+
+	setup_reverse_lights()
+
+
+func setup_reverse_lights() -> void:
+	var positions: Array = visual_config.get("reverse_light_positions", [])
+	if positions.is_empty():
+		return
+
+	reverse_light_assembly = Node3D.new()
+	reverse_light_assembly.name = "ReverseLights"
+	reverse_light_assembly.visible = car.current_gear == -1
+	# Placement uses the car's rest frame regardless of the imported model's scale or rotation.
+	reverse_light_assembly.transform = body_pivot_rest_transform.affine_inverse()
+	body_roll_pivot.add_child(reverse_light_assembly)
+
+	var lens_size: Vector2 = visual_config["reverse_light_lens_size"]
+	var outward_angle: float = visual_config.get("reverse_light_outward_angle", 0.0)
+	var lens_mesh := SphereMesh.new()
+	lens_mesh.radial_segments = 16
+	lens_mesh.rings = 8
+	var lens_material := StandardMaterial3D.new()
+	lens_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens_material.albedo_color = Color(0.88, 0.90, 0.94)
+	lens_material.emission_enabled = true
+	lens_material.emission = Color.WHITE
+	lens_material.emission_energy_multiplier = reverse_light_glow
+	lens_mesh.material = lens_material
+
+	for position: Vector3 in positions:
+		var mount := Node3D.new()
+		mount.name = "Right" if position.x > 0.0 else "Left"
+		mount.position = position
+		mount.rotation_degrees.y = -signf(position.x) * outward_angle
+		reverse_light_assembly.add_child(mount)
+
+		var lens := MeshInstance3D.new()
+		lens.name = "Lens"
+		lens.mesh = lens_mesh
+		lens.scale = Vector3(lens_size.x, lens_size.y, 0.006)
+		lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mount.add_child(lens)
+
+		var light := SpotLight3D.new()
+		light.name = "ReverseLight"
+		light.position.z = -0.01
+		light.rotation_degrees.x = -12.0
+		light.light_energy = reverse_light_intensity
+		light.spot_range = reverse_light_range
+		light.spot_angle = 40.0
+		mount.add_child(light)
 
 
 func get_visual_body_transform() -> Transform3D:

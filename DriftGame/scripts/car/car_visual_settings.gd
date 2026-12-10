@@ -49,6 +49,14 @@ const CAR_2 := {
 	"body_roll_wheel_roots": ["FL", "FR", "BL", "BR"],
 	"steer_axis": "z",
 
+	# Mounted on the inner edges of the model's simplified rear lamp clusters.
+	"reverse_light_positions": [
+		Vector3(-0.445, 0.671, -1.790),
+		Vector3(0.445, 0.671, -1.790)
+	],
+	"reverse_light_lens_size": Vector2(0.065, 0.035),
+	"reverse_light_outward_angle": 13.0,
+
 	"front_left_steer": "FL",
 	"front_right_steer": "FR",
 
@@ -96,6 +104,13 @@ const CAR_3 := {
 		"SUBARU_BRZ_TS_003"
 	],
 	"steer_axis": "z",
+
+	# Place the emitters at the outer edge of the lower housing, clear of the bumper lip.
+	"reverse_light_positions": [
+		Vector3(-0.113, 0.283, -1.960),
+		Vector3(0.113, 0.283, -1.960)
+	],
+	"reverse_light_lens_size": Vector2(0.064, 0.017),
 
 	"front_left_steer": "FL_Steer",
 	"front_right_steer": "FR_Steer",
