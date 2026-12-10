@@ -47,15 +47,17 @@ class EngineBand:
 
 
 @export_category("Tyre Audio")
-@export var skid_volume: float = 0.10
+## Tarmac skid volume.
+@export var skid_volume: float = 0.055
 @export var wheelspin_volume: float = 1.0
-@export var grass_volume: float = 0.30
+## Grass skid volume.
+@export var grass_volume: float = 0.18
 @export var skid_fade_speed: float = 5.0
 
 
 @export_category("Drift Pitch")
-@export var drift_min_pitch: float = 0.50
-@export var drift_max_pitch: float = 1.60
+@export var drift_min_pitch: float = 0.80
+@export var drift_max_pitch: float = 1.20
 @export var drift_pitch_max_speed: float = 30.0
 @export var drift_pitch_response: float = 6.0
 
@@ -377,7 +379,7 @@ func update_drift_pitch(delta: float) -> void:
 	var max_speed: float = maxf(drift_pitch_max_speed, 0.01)
 
 	var speed_ratio: float = clampf(
-		car.velocity.length() / max_speed,
+		car.get_horizontal_velocity().length() / max_speed,
 		0.0,
 		1.0
 	)
@@ -388,10 +390,10 @@ func update_drift_pitch(delta: float) -> void:
 		speed_ratio
 	)
 
-	skid_player.pitch_scale = move_toward(
+	skid_player.pitch_scale = lerpf(
 		skid_player.pitch_scale,
 		target_pitch,
-		drift_pitch_response * delta
+		1.0 - exp(-drift_pitch_response * delta)
 	)
 
 
