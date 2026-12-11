@@ -53,6 +53,7 @@ func _ready() -> void:
 
 	if skid_marks.road_mesh != null:
 		skid_marks.road_width = skid_marks.road_mesh.road_width
+	skid_marks.cache_kerb_surfaces()
 	car.surface_detector = skid_marks
 
 	var start_finish_line: Node3D = selected_location.get_node_or_null(

@@ -1,6 +1,11 @@
 @tool
 extends MeshInstance3D
 
+signal road_mesh_regenerated
+
+const TrackSurface = preload("res://DriftGame/scripts/world/track_surface_mesh.gd")
+const KerbTerrainFitter = preload("res://DriftGame/scripts/world/kerb_terrain_fitter.gd")
+
 @export_tool_button("Generate Road") var generate_button = update_road
 
 @export_range(2.0, 30.0, 0.5) var road_width: float = 12.0:
@@ -34,6 +39,12 @@ var banking_angle: float = 0.0:
 
 @export_tool_button("Generate Terrain Shoulders")
 var generate_shoulders_button = generate_terrain_shoulders
+
+@export_tool_button("Fit Terrain to Kerbs")
+var fit_kerb_terrain_button = fit_terrain_to_kerbs
+
+## Original and last fitted heights by terrain vertex, saved for refitting after a move or removal.
+@export_storage var kerb_terrain_fit: Dictionary[Vector2i, Vector2] = {}
 
 var _bank_point_distances := PackedFloat32Array()
 var _bank_curve_id: int = -1
@@ -118,8 +129,8 @@ func update_road() -> void:
 		vertices.append(to_local(world_left))
 		vertices.append(to_local(world_right))
 
-		uvs.append(Vector2(0.0, distance / 20.0))
-		uvs.append(Vector2(road_width / 20.0, distance / 20.0))
+		uvs.append(Vector2(0.0, distance / TrackSurface.ROAD_UV_METRES))
+		uvs.append(Vector2(road_width / TrackSurface.ROAD_UV_METRES, distance / TrackSurface.ROAD_UV_METRES))
 
 		if i < segment_count:
 			var base: int = i * 2
@@ -166,6 +177,8 @@ func update_road() -> void:
 			road_shape.set_faces(transformed_vertices)
 
 		collision_shape.shape = road_shape
+
+	road_mesh_regenerated.emit()
 
 func get_road_edges(
 	road_path: Path3D,
@@ -271,6 +284,33 @@ func get_bank_at_distance(curve: Curve3D, distance: float) -> float:
 
 func get_width_at_distance(_curve: Curve3D, _distance: float) -> float:
 	return road_width
+
+
+func fit_terrain_to_kerbs() -> void:
+	if not Engine.is_editor_hint():
+		return
+	var terrain := get_node_or_null("../../Terrain3D") as Terrain3D
+	if terrain == null or terrain.data == null:
+		push_warning("Fit Terrain to Kerbs requires this location's Terrain3D node.")
+		return
+	var fit := KerbTerrainFitter.plan(self, terrain, kerb_terrain_fit)
+	if fit.after.is_empty() and fit.fitted == kerb_terrain_fit:
+		return
+
+	var undo := EditorInterface.get_editor_undo_redo()
+	undo.create_action("Fit Terrain to Kerbs", UndoRedo.MERGE_DISABLE, self)
+	undo.add_do_method(self, &"apply_kerb_terrain_fit", fit.after, fit.fitted)
+	undo.add_undo_method(self, &"apply_kerb_terrain_fit", fit.before, kerb_terrain_fit)
+	undo.commit_action()
+
+
+func apply_kerb_terrain_fit(heights: Dictionary[Vector2i, float], fitted: Dictionary[Vector2i, Vector2]) -> void:
+	if not Engine.is_editor_hint():
+		return
+	var terrain := get_node_or_null("../../Terrain3D") as Terrain3D
+	if terrain != null and terrain.data != null:
+		KerbTerrainFitter.apply_heights(terrain, heights)
+		kerb_terrain_fit = fitted
 
 
 func generate_terrain_shoulders() -> void:

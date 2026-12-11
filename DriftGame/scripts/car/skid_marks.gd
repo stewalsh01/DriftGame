@@ -1,5 +1,9 @@
 extends Node3D
 
+const Kerb = preload("res://DriftGame/scripts/world/track_kerb.gd")
+const TrackSurface = preload("res://DriftGame/scripts/world/track_surface_mesh.gd")
+const SkidProjection = preload("res://DriftGame/scripts/car/skid_mark_projection.gd")
+
 # ================================================================
 # SKID MARKS SYSTEM
 # ================================================================
@@ -30,6 +34,9 @@ const GRASS_MARK_COLOR: Color = Color(0.30, 0.16, 0.06, 1.0)
 
 const DEFAULT_ROAD_WIDTH: float = 8.0
 const ROAD_EDGE_THRESHOLD: float = 0.5
+const KERB_CLASSIFICATION_HEIGHT: float = 1.5
+const KERB_MARK_HEIGHT_RANGE: float = 0.45
+const MAX_PROJECTED_MARK_LENGTH: float = 3.0
 
 # ================================================================
 # EXPORTS
@@ -69,6 +76,8 @@ var grass_area: Area3D = null
 var road_path: Path3D = null
 var road_mesh: MeshInstance3D = null
 var road_width: float = DEFAULT_ROAD_WIDTH
+var kerb_surface: TrackSurface
+var asphalt_surface: TrackSurface
 
 # ================================================================
 # INITIALIZATION
@@ -77,12 +86,28 @@ var road_width: float = DEFAULT_ROAD_WIDTH
 func _ready() -> void:
 	create_mark_materials()
 
+
+func cache_kerb_surfaces() -> void:
+	kerb_surface = null
+	asphalt_surface = null
+	if road_mesh == null:
+		return
+	var surface := TrackSurface.new()
+	for kerb in Kerb.find_for_road(road_mesh):
+		surface.add_mesh(kerb, kerb.mesh)
+	if not surface.faces.is_empty():
+		kerb_surface = surface
+		asphalt_surface = TrackSurface.new()
+		asphalt_surface.add_mesh(road_mesh, road_mesh.mesh)
+
 # ================================================================
 # SURFACE DETECTION
 # ================================================================
 
 func is_on_grass(world_position: Vector3) -> bool:
 	if road_path != null:
+		if kerb_surface != null and kerb_surface.sample(world_position, KERB_CLASSIFICATION_HEIGHT) != null:
+			return false
 		return is_outside_road_bounds(world_position)
 
 	if grass_area != null:
@@ -325,6 +350,10 @@ func create_mark(from_position: Vector3, to_position: Vector3, skid_intensity: f
 	if distance < MIN_MARK_DISTANCE:
 		return
 
+	if kerb_surface != null and distance <= MAX_PROJECTED_MARK_LENGTH:
+		if create_kerb_mark(from_position, to_position, skid_intensity):
+			return
+
 	# Create mark mesh
 	var mark = create_mark_mesh(distance, skid_intensity, from_position, to_position)
 
@@ -351,13 +380,96 @@ func create_mark_mesh(distance: float, skid_intensity: float, from_pos: Vector3,
 func get_mark_material(world_position: Vector3, skid_intensity: float) -> StandardMaterial3D:
 	if is_on_grass(world_position):
 		return grass_mark_material
+	return get_asphalt_mark_material(skid_intensity)
 
+
+func get_asphalt_mark_material(skid_intensity: float) -> StandardMaterial3D:
 	# Calculate darkness from skid intensity
 	var clamped_intensity = clampf(skid_intensity, 0.0, 1.0)
 	var darkness_ratio = pow(clamped_intensity, 2.0)
 	var material_index = int(round(darkness_ratio * float(mark_materials.size() - 1)))
 
 	return mark_materials[material_index]
+
+
+func create_kerb_mark(from_pos: Vector3, to_pos: Vector3, skid_intensity: float) -> bool:
+	var start := Vector2(from_pos.x, from_pos.z)
+	var finish := Vector2(to_pos.x, to_pos.z)
+	var direction := (finish - start).normalized()
+	if direction == Vector2.ZERO:
+		return false
+	var side := Vector2(-direction.y, direction.x) * mark_width * 0.5
+	var footprint := PackedVector2Array([start - side, finish - side, finish + side, start + side])
+	var bounds := Rect2(footprint[0], Vector2.ZERO)
+	for corner in footprint:
+		bounds = bounds.expand(corner)
+	var faces := kerb_surface.faces_in(bounds)
+	if faces.is_empty():
+		return false
+
+	var paved: Array[PackedVector3Array] = []
+	var remaining: Array[PackedVector2Array] = [footprint]
+	var centre := (start + finish) * 0.5
+	var height_range := Vector2(minf(from_pos.y, to_pos.y), maxf(from_pos.y, to_pos.y))
+	height_range += Vector2(-KERB_MARK_HEIGHT_RANGE, KERB_MARK_HEIGHT_RANGE)
+	remaining = SkidProjection.project_faces(remaining, faces, centre, height_range, paved)
+	if paved.is_empty():
+		return false
+	if not remaining.is_empty():
+		remaining = SkidProjection.project_faces(remaining, asphalt_surface.faces_in(bounds), centre, height_range, paved)
+
+	var grass: Array[PackedVector3Array] = []
+	for polygon in remaining:
+		if SkidProjection.polygon_area(polygon) <= SkidProjection.EPSILON:
+			continue
+		var patch := PackedVector3Array()
+		for point in polygon:
+			# Start above the expected ground so the shoulder ray can also find rising grass.
+			var weight := clampf((point - start).dot(direction) / start.distance_to(finish), 0.0, 1.0)
+			var expected_y := lerpf(from_pos.y, to_pos.y, weight)
+			var hit := get_ground_point(Vector3(point.x, expected_y, point.y))
+			if hit.is_empty():
+				break
+			patch.append(Vector3(point.x, hit.position.y + SkidProjection.SURFACE_LIFT, point.y))
+		if patch.size() == polygon.size():
+			grass.append(patch)
+
+	var generated := ArrayMesh.new()
+	append_projected_surface(generated, paved, get_asphalt_mark_material(skid_intensity))
+	append_projected_surface(generated, grass, grass_mark_material)
+	if generated.get_surface_count() == 0:
+		return false
+	var mark := MeshInstance3D.new()
+	mark.mesh = generated
+	add_child(mark)
+	marks.append(mark)
+	remove_old_marks()
+	return true
+
+
+func append_projected_surface(
+	generated: ArrayMesh, patches: Array[PackedVector3Array], material: StandardMaterial3D
+) -> void:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for patch in patches:
+		var a := to_local(patch[0])
+		for i in range(1, patch.size() - 1):
+			var b := to_local(patch[i])
+			var c := to_local(patch[i + 1])
+			var normal := (c - a).cross(b - a)
+			if normal.y <= SkidProjection.EPSILON:
+				continue
+			normal = normal.normalized()
+			vertices.append_array([a, b, c])
+			normals.append_array([normal, normal, normal])
+	if not vertices.is_empty():
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		generated.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		generated.surface_set_material(generated.get_surface_count() - 1, material)
 
 func position_mark(mark: MeshInstance3D, from_pos: Vector3, to_pos: Vector3, from_normal: Vector3, to_normal: Vector3) -> void:
 	# Calculate position
