@@ -246,6 +246,7 @@ var airborne_nose_pitch: float = 0.0
 var last_landing_vertical_velocity: float = 0.0
 var has_previous_physics_transform: bool = false
 var previous_physics_transform: Transform3D
+var race_start_staged: bool = false
 var surface_detector: Node
 var grass_blend: float = 0.0
 
@@ -425,8 +426,16 @@ func _physics_process(delta: float) -> void:
 		takeoff_basis = global_basis
 
 	var input_state = gather_input()
+	var staging_position := global_position
 	update_grass_blend(delta)
-	if ground_contact == GroundContact.GROUNDED:
+	if race_start_staged:
+		input_state.steering = 0.0
+		velocity = Vector3(0.0, 0.0 if is_on_floor() else velocity.y - airborne_gravity * delta, 0.0)
+		var throttle: float = input_state.accelerate
+		launch_charging = throttle > 0.0
+		update_rpm(delta, throttle, false)
+		display_rpm = move_toward(display_rpm, rpm, DISPLAY_RPM_RESPONSE * delta)
+	elif ground_contact == GroundContact.GROUNDED:
 		update_grounded_driving(delta, input_state)
 	else:
 		velocity.y -= airborne_gravity * delta
@@ -435,12 +444,31 @@ func _physics_process(delta: float) -> void:
 
 	var pre_contact_vertical_velocity := velocity.y
 	move_and_slide()
+	if race_start_staged:
+		global_position = Vector3(staging_position.x, global_position.y, staging_position.z)
+		velocity.x = 0.0
+		velocity.z = 0.0
 	update_ground_contact(delta, pre_contact_vertical_velocity)
 
 	speed_kmh = get_horizontal_velocity().length() * 3.6
 	update_visuals_and_effects(delta, input_state)
 	previous_physics_transform = global_transform
 	has_previous_physics_transform = true
+
+
+func release_race_start() -> void:
+	race_start_staged = false
+	launch_charging = false
+	var input_state := gather_input()
+	if (
+		input_state.accelerate > wheelspin_min_throttle
+		and rpm >= launch_min_rpm
+		and input_state.reverse == 0.0
+		and not input_state.normal_brake
+		and not input_state.handbrake
+	):
+		current_gear = 1
+		enter_launch_wheelspin()
 
 
 func update_grass_blend(delta: float) -> void:
@@ -1731,10 +1759,11 @@ func update_ground_contact(delta: float, pre_contact_vertical_velocity: float) -
 		ground_contact = GroundContact.GROUNDED
 		unsupported_time = 0.0
 		airborne_nose_pitch = 0.0
-		sample_ground_travel()
-		align_to_ground(delta)
-		if not landed:
-			apply_edge_tipping(delta)
+		if not race_start_staged:
+			sample_ground_travel()
+			align_to_ground(delta)
+			if not landed:
+				apply_edge_tipping(delta)
 		return
 
 	if ground_contact == GroundContact.GROUNDED:

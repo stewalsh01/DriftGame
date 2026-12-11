@@ -47,7 +47,7 @@ var sustained_pitch_fraction: float = 0.2
 @export var terrain_vibration_enabled: bool = true
 ## At 1.0, the offset is bounded by 1 cm vertically and 0.25 degrees per axis.
 @export_range(0.0, 3.0, 0.05)
-var vibration_intensity: float = 1.25
+var vibration_intensity: float = 1.5
 @export_range(0.5, 15.0, 0.1, "suffix:Hz")
 var vibration_frequency: float = 7.0
 ## Ground speed at which vibration reaches full strength.

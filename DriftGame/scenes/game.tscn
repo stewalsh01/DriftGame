@@ -19,6 +19,7 @@
 [ext_resource type="Script" uid="uid://buurgto6jumqg" path="res://DriftGame/scenes/handbrake_indicator.gd" id="13_okajw"]
 [ext_resource type="Script" uid="uid://c768fp80lwdl8" path="res://DriftGame/scripts/world/track_direction.gd" id="15_ly2x4"]
 [ext_resource type="Script" uid="uid://dkyxpswkppixn" path="res://DriftGame/scripts/gameplay/track_progress.gd" id="19_tbs7l"]
+[ext_resource type="AudioStream" uid="uid://dnuye2cksapux" path="res://DriftGame/assets/audio/effects/race_start_tone.wav" id="20_countdown"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jfo65"]
 size = Vector3(1.5, 1, 3.8)
@@ -53,6 +54,7 @@ corner_radius_bottom_left = 2
 
 [node name="Game" type="Node3D" unique_id=307019888]
 script = ExtResource("1_qd5k7")
+countdown_sound_volume = -20.0
 
 [node name="Car" parent="." unique_id=431588838 instance=ExtResource("1_u5ws8")]
 selected_car = 3
@@ -548,6 +550,22 @@ texture = ExtResource("12_4pmcx")
 expand_mode = 1
 stretch_mode = 5
 script = ExtResource("13_okajw")
+
+[node name="RaceStartLabel" type="Label" parent="HUD" unique_id=1204693100]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 12
+theme_override_fonts/font = SubResource("FontVariation_ly2x4")
+theme_override_font_sizes/font_size = 150
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RaceStartSound" type="AudioStreamPlayer" parent="HUD" unique_id=182104900]
+stream = ExtResource("20_countdown")
 
 [node name="PauseLayer" type="CanvasLayer" parent="." unique_id=898370635]
 layer = 10
