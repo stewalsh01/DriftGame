@@ -52,6 +52,7 @@ var risk_bonus_threshold: float = 0.30
 
 @onready var skid_marks = $"../SkidMarks"
 @onready var track_direction = $"../TrackDirection"
+@onready var track_progress = $"../TrackProgress"
 
 @onready var wrong_way_label: Label = $"../HUD/WrongWayLabel"
 @onready var combo_progress_bar: ProgressBar = $"../HUD/ComboProgressBar"
@@ -72,7 +73,7 @@ var total_score: int = 0
 var combo_timer: float = 0.0
 var drift_duration: float = 0.0
 var combo_multiplier: int = 1
-var was_scoring: bool = false
+var drift_has_scored: bool = false
 
 var drift_invalidated: bool = false
 var lost_score_timer: float = 0.0
@@ -105,6 +106,7 @@ func _physics_process(delta: float) -> void:
 	var on_grass: bool = skid_marks.is_on_grass(
 		car.global_position
 	)
+	var scoring_delta: float = track_progress.get_scoring_delta(delta, on_grass)
 
 	var risk_level: float = skid_marks.get_road_risk_level(
 		car.global_position
@@ -148,9 +150,10 @@ func _physics_process(delta: float) -> void:
 		is_scoring = false
 
 	# Update the accumulating risk bonus.
-	update_risk_bonus(delta, is_scoring, in_danger_zone)
+	update_risk_bonus(delta, scoring_delta, is_scoring, in_danger_zone)
 
-	if is_scoring:
+	# Retracing pauses accrual but keeps a physically valid drift and its points active.
+	if is_scoring and scoring_delta > 0.0:
 		if current_drift_score == 0.0:
 			score_label.pivot_offset = score_label.size / 2.0
 			score_label.scale = Vector2.ONE
@@ -167,7 +170,7 @@ func _physics_process(delta: float) -> void:
 
 		# Increase the multiplier when a new drift
 		# links to a qualifying previous drift.
-		if not was_scoring and current_drift_score > 0.0 and drift_duration >= get_required_combo_duration():
+		if not drift_has_scored and current_drift_score > 0.0 and drift_duration >= get_required_combo_duration():
 			combo_multiplier += 1
 
 			combo_label.pivot_offset = combo_label.size / 2.0
@@ -183,10 +186,11 @@ func _physics_process(delta: float) -> void:
 			)
 
 		# A new drift continues the current combo.
-		if not was_scoring:
+		if not drift_has_scored:
 			drift_duration = 0.0
+			drift_has_scored = true
 
-		drift_duration += delta
+		drift_duration += scoring_delta
 		combo_timer = combo_window
 
 		var angle_multiplier: float = clampf(
@@ -198,10 +202,10 @@ func _physics_process(delta: float) -> void:
 		current_drift_score += (
 			points_per_second
 			* angle_multiplier
-			* delta
+			* scoring_delta
 		)
 
-	elif current_drift_score > 0.0:
+	elif not is_scoring and current_drift_score > 0.0:
 		# Give the player time to start another drift.
 		combo_timer = maxf(combo_timer - delta, 0.0)
 
@@ -299,7 +303,8 @@ func _physics_process(delta: float) -> void:
 		)
 
 	total_label.text = "TOTAL: %d" % total_score
-	was_scoring = is_scoring
+	if not is_scoring:
+		drift_has_scored = false
 
 
 func get_drift_score_color(risk_level: float) -> Color:
@@ -518,6 +523,7 @@ func get_required_combo_duration() -> float:
 
 func update_risk_bonus(
 	delta: float,
+	scoring_delta: float,
 	is_scoring: bool,
 	in_danger_zone: bool
 ) -> void:
@@ -541,10 +547,10 @@ func update_risk_bonus(
 		return
 
 	if in_danger_zone:
-		if risk_cooldown_timer > 0.0:
+		if risk_cooldown_timer > 0.0 or scoring_delta <= 0.0:
 			return
 
-		risk_duration += delta
+		risk_duration += scoring_delta
 
 		# Increase the bonus every qualifying interval.
 		var bonus_steps: int = floori(

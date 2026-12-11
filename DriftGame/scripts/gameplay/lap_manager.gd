@@ -45,7 +45,7 @@ func _on_car_crossed() -> void:
 			print("Lap incomplete - restarting lap")
 
 			drift_scoring.bank_current_drift()
-			reset_current_lap()
+			reset_current_lap(false)
 			return
 
 		drift_scoring.bank_current_drift()
@@ -69,14 +69,14 @@ func _on_car_crossed() -> void:
 	lap_label.text = "%d" % current_lap
 
 
-func reset_current_lap() -> void:
+func reset_current_lap(reset_scoring_progress: bool = true) -> void:
 	lap_time = 0.0
 	lap_drift_score = 0
 
 	lap_drift_score_label.text = "0"
 	lap_timer_label.text = "00:00.00"
 
-	track_progress.start_lap()
+	track_progress.start_lap(reset_scoring_progress)
 
 
 func _physics_process(delta: float) -> void:

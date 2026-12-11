@@ -8,6 +8,9 @@ extends Node
 @export var checkpoint_depth: float = 0.5
 @export var show_debug_checkpoints: bool = false
 
+const SCORING_GATE_OVERLAP: float = 3.0
+const PROGRESS_TOLERANCE: float = 0.02
+
 var car: CharacterBody3D
 var road_path: Path3D
 
@@ -21,6 +24,12 @@ var next_checkpoint: int = 0
 
 var enabled: bool = false
 var lap_active: bool = false
+var is_circuit: bool = false
+var checkpoint_interval: float = 0.0
+var furthest_scoring_progress: float = 0.0
+var has_progress_sample: bool = false
+var previous_progress: float = 0.0
+var previous_track_position: Vector3
 
 
 # ================================================================
@@ -39,7 +48,10 @@ func initialize(
 
 	enabled = false
 	lap_active = false
+	is_circuit = start_finish != null
 	direction_multiplier = 1.0
+	furthest_scoring_progress = 0.0
+	has_progress_sample = false
 
 	if road_path == null or start_finish == null:
 		return
@@ -94,12 +106,12 @@ func generate_checkpoints() -> void:
 		ceili(track_length / maxf(checkpoint_spacing, 1.0))
 	)
 
-	var spacing: float = track_length / checkpoint_count
+	checkpoint_interval = track_length / checkpoint_count
 
 	for i in range(1, checkpoint_count):
 		var offset: float = fposmod(
 			start_offset
-			+ spacing * i * direction_multiplier,
+			+ checkpoint_interval * i * direction_multiplier,
 			track_length
 		)
 
@@ -235,9 +247,58 @@ func _on_checkpoint_entered(
 # LAP MANAGEMENT
 # ================================================================
 
-func start_lap() -> void:
+func start_lap(reset_scoring_progress: bool = true) -> void:
 	next_checkpoint = 0
 	lap_active = enabled
+	has_progress_sample = false
+	if reset_scoring_progress:
+		furthest_scoring_progress = 0.0
+
+
+func get_scoring_delta(delta: float, on_grass: bool) -> float:
+	if not is_circuit:
+		return delta
+	if not lap_active:
+		return 0.0
+	if on_grass:
+		has_progress_sample = false
+		return 0.0
+
+	var track_position := road_path.to_local(car.global_position)
+	var offset := road_path.curve.get_closest_offset(track_position)
+	var progress := fposmod((offset - start_offset) * direction_multiplier, track_length)
+	var overlap := minf(SCORING_GATE_OVERLAP, checkpoint_interval * 0.5)
+	var segment_start := next_checkpoint * checkpoint_interval
+	var segment_end := (next_checkpoint + 1) * checkpoint_interval
+
+	# A gate can register before the centre of the car crosses it, including at the seam.
+	if next_checkpoint == 0 and progress > track_length - overlap:
+		progress -= track_length
+	elif next_checkpoint == checkpoints.size() and progress < overlap:
+		progress += track_length
+
+	if progress < segment_start - overlap or progress > segment_end + overlap:
+		has_progress_sample = false
+		return 0.0
+
+	# Credit stops at the next gate until its existing directional check succeeds.
+	progress = minf(progress, segment_end)
+	var forward_step := progress - previous_progress
+	var new_progress := progress - maxf(previous_progress, furthest_scoring_progress)
+	var travel := track_position.distance_to(previous_track_position)
+	# A nearest-point jump between nearby parts of the curve is not driven distance.
+	var can_score := has_progress_sample and forward_step <= travel * 2.0 + PROGRESS_TOLERANCE
+
+	furthest_scoring_progress = maxf(furthest_scoring_progress, progress)
+	previous_progress = progress
+	previous_track_position = track_position
+	has_progress_sample = true
+
+	# Reacquiring a valid section records it without awarding points for the gap.
+	if not can_score or new_progress <= 0.0:
+		return 0.0
+
+	return delta * clampf(new_progress / forward_step, 0.0, 1.0)
 
 
 func is_lap_complete() -> bool:
