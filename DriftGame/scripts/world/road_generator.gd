@@ -5,6 +5,8 @@ signal road_mesh_regenerated
 
 const TrackSurface = preload("res://DriftGame/scripts/world/track_surface_mesh.gd")
 const KerbTerrainFitter = preload("res://DriftGame/scripts/world/kerb_terrain_fitter.gd")
+const Kerb = preload("res://DriftGame/scripts/world/track_kerb.gd")
+const KerbMeshLibrary = preload("res://DriftGame/scripts/world/kerb_mesh_library.gd")
 
 @export_tool_button("Generate Road") var generate_button = update_road
 
@@ -45,6 +47,7 @@ var fit_kerb_terrain_button = fit_terrain_to_kerbs
 
 ## Original and last fitted heights by terrain vertex, saved for refitting after a move or removal.
 @export_storage var kerb_terrain_fit: Dictionary[Vector2i, Vector2] = {}
+@export_storage var kerb_mesh_library: KerbMeshLibrary
 
 var _bank_point_distances := PackedFloat32Array()
 var _bank_curve_id: int = -1
@@ -74,6 +77,84 @@ func _ready() -> void:
 			road_path.curve.changed.connect(update_road)
 
 	#update_road()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EDITOR_PRE_SAVE:
+		for kerb in Kerb.find_for_road(self):
+			kerb.rebuild_preview()
+	if what == NOTIFICATION_EDITOR_POST_SAVE and owner != null and not owner.scene_file_path.is_empty():
+		# After Save As, the new scene path is only known once the first save succeeds.
+		persist_kerb_meshes.call_deferred(owner.scene_file_path)
+
+
+func persist_kerb_meshes(scene_path: String) -> void:
+	if owner == null or owner.scene_file_path != scene_path:
+		return
+	var previous := kerb_mesh_library
+	var needs_scene_update := false
+	for kerb in Kerb.find_for_road(self):
+		if kerb.mesh != kerb.baked_mesh:
+			needs_scene_update = true
+	var result := save_kerb_meshes(scene_path.get_basename() + "_kerbs.res")
+	if result != OK:
+		push_error("Could not save the circuit's kerb meshes: " + error_string(result))
+		return
+	if not needs_scene_update and previous == kerb_mesh_library:
+		return
+
+	if EditorInterface.get_edited_scene_root() == owner:
+		EditorInterface.save_scene_as(scene_path, false)
+	else:
+		# Save All also notifies inactive tabs. Keep their saved PackedScene in sync.
+		var packed := ResourceLoader.load(scene_path, "PackedScene") as PackedScene
+		result = packed.pack(owner) if packed != null else ERR_CANT_OPEN
+		if result == OK:
+			result = ResourceSaver.save(packed, scene_path)
+	if result != OK:
+		push_error("Could not update the circuit's kerb mesh references: " + error_string(result))
+
+
+func save_kerb_meshes(path: String) -> Error:
+	var kerbs := Kerb.find_for_road(self)
+	var meshes: Dictionary[String, ArrayMesh] = {}
+	var ids: Dictionary[TrackKerb, String] = {}
+	for kerb in kerbs:
+		if owner != null and kerb.owner != owner:
+			continue
+		kerb.rebuild_preview()
+		var preview := kerb.mesh as ArrayMesh
+		if preview == null:
+			continue
+		var id := kerb.baked_mesh_id if preview == kerb.baked_mesh else KerbMeshLibrary.mesh_id(preview)
+		ids[kerb] = id
+		meshes[id] = preview
+
+	if meshes.is_empty() and kerb_mesh_library == null:
+		return OK
+	var same_library := (
+		kerb_mesh_library != null and kerb_mesh_library.resource_path == path
+		and FileAccess.file_exists(path) and kerb_mesh_library.meshes.size() == meshes.size()
+	)
+	if same_library:
+		for id in meshes:
+			if not kerb_mesh_library.meshes.has(id):
+				same_library = false
+				break
+	if not same_library:
+		var library := KerbMeshLibrary.new()
+		library.meshes = meshes
+		var result := ResourceSaver.save(library, path, ResourceSaver.FLAG_COMPRESS)
+		if result != OK:
+			return result
+		library.take_over_path(path)
+		kerb_mesh_library = library
+
+	for kerb in kerbs:
+		if owner == null or kerb.owner == owner:
+			kerb.baked_mesh_id = ids.get(kerb, "")
+			kerb.baked_mesh = kerb.mesh as ArrayMesh
+	return OK
 
 
 func update_road() -> void:

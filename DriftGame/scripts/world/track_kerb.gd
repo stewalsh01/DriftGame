@@ -9,6 +9,8 @@ const SKIRT_DEPTH: float = 0.18
 
 enum TrackSide { LEFT, RIGHT }
 
+@export_storage var baked_mesh_id: String = ""
+
 @export var road_mesh: MeshInstance3D:
 	set(value):
 		if is_node_ready() and Engine.is_editor_hint():
@@ -84,14 +86,25 @@ var mesh_resolution: float = 0.25:
 @export_tool_button("Rebuild Kerb") var rebuild_button = queue_rebuild
 
 var rebuild_queued: bool = false
+var baked_mesh: ArrayMesh
 
 
 func _ready() -> void:
+	if mesh == null and not baked_mesh_id.is_empty() and is_instance_valid(road_mesh):
+		var library = road_mesh.get("kerb_mesh_library")
+		if library != null:
+			baked_mesh = library.meshes.get(baked_mesh_id)
+			mesh = baked_mesh
 	if Engine.is_editor_hint():
 		connect_road()
 		set_notify_local_transform(true)
 		if mesh == null:
 			queue_rebuild()
+
+
+func _validate_property(property: Dictionary) -> void:
+	if property.name == &"mesh" and baked_mesh != null and mesh == baked_mesh:
+		property.usage &= ~PROPERTY_USAGE_STORAGE
 
 
 func _notification(what: int) -> void:
@@ -118,6 +131,8 @@ func queue_rebuild() -> void:
 
 
 func rebuild_preview() -> void:
+	if not rebuild_queued:
+		return
 	rebuild_queued = false
 	if is_inside_tree():
 		mesh = build_kerb_mesh()
