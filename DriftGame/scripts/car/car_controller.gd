@@ -33,6 +33,7 @@ const DONUT_ROTATION_ACCEL: float = 3.0
 const DONUT_ROTATION_MAX: float = 2.8
 const DONUT_ROTATION_DECAY: float = 1.5
 const DONUT_STEERING_THRESHOLD: float = 0.5
+const GRASS_TRANSITION_TIME: float = 0.25
 
 @export var selected_car: int = 3
 @export_enum("Original", "Drift", "Race")
@@ -65,6 +66,17 @@ var maximum_nose_down_angle: float = 8.0
 var airborne_pitch_response: float = 3.0
 @export_range(0.1, 40.0, 0.1, "or_greater", "suffix:m/s")
 var descent_speed_for_full_pitch: float = 8.0
+
+@export_category("Grass Driving")
+
+## Proportional resistance when travelling straight on grass.
+@export_range(0.0, 2.0, 0.01, "or_greater", "suffix:s⁻¹")
+var grass_rolling_resistance: float = 0.25
+## Proportional resistance at a 90-degree slip angle on grass.
+@export_range(0.0, 2.0, 0.01, "or_greater", "suffix:s⁻¹")
+var grass_sideways_resistance: float = 0.45
+@export_range(0.0, 1.0, 0.01)
+var grass_acceleration_multiplier: float = 0.75
 
 enum GroundContact {
 	GROUNDED,
@@ -234,6 +246,8 @@ var airborne_nose_pitch: float = 0.0
 var last_landing_vertical_velocity: float = 0.0
 var has_previous_physics_transform: bool = false
 var previous_physics_transform: Transform3D
+var surface_detector: Node
+var grass_blend: float = 0.0
 
 # ================================================================
 # DISPLAY RPM CONFIGURATION
@@ -411,6 +425,7 @@ func _physics_process(delta: float) -> void:
 		takeoff_basis = global_basis
 
 	var input_state = gather_input()
+	update_grass_blend(delta)
 	if ground_contact == GroundContact.GROUNDED:
 		update_grounded_driving(delta, input_state)
 	else:
@@ -428,6 +443,15 @@ func _physics_process(delta: float) -> void:
 	has_previous_physics_transform = true
 
 
+func update_grass_blend(delta: float) -> void:
+	var on_grass: bool = (
+		ground_contact == GroundContact.GROUNDED
+		and surface_detector != null
+		and surface_detector.is_on_grass(global_position)
+	)
+	grass_blend = move_toward(grass_blend, float(on_grass), delta / GRASS_TRANSITION_TIME)
+
+
 func update_grounded_driving(delta: float, input_state: Dictionary) -> void:
 	var velocity_state = calculate_velocity_state(input_state)
 
@@ -438,7 +462,19 @@ func update_grounded_driving(delta: float, input_state: Dictionary) -> void:
 	update_rpm_and_display(delta, input_state, velocity_state)
 	update_gearbox(delta, input_state, velocity_state)
 
+	if grass_blend > 0.0:
+		var resistance := get_grass_resistance(horizontal_velocity)
+		# Scale both axes equally to preserve the resulting direction of travel.
+		horizontal_velocity *= exp(-resistance * grass_blend * delta)
 	apply_grounded_velocity(delta, input_state, horizontal_velocity)
+
+
+func get_grass_resistance(horizontal_velocity: Vector3) -> float:
+	var slip_angle := absf(get_drift_angle(horizontal_velocity))
+	# Fold the angle so straight reverse has the same resistance as straight forward.
+	slip_angle = minf(slip_angle, 180.0 - slip_angle)
+	var sideways_weight := smoothstep(0.0, 90.0, slip_angle)
+	return lerpf(grass_rolling_resistance, grass_sideways_resistance, sideways_weight)
 
 # ================================================================
 # INPUT GATHERING
@@ -481,6 +517,7 @@ func update_throttle_and_brake(delta: float, input: Dictionary, velocity_state: 
 	var speed = velocity_state.speed
 	var down_braking = velocity_state.down_braking
 	var reversing = velocity_state.reversing
+	var propulsion_multiplier := lerpf(1.0, grass_acceleration_multiplier, grass_blend)
 
 	var throttle: float = input.accelerate
 	if reversing:
@@ -526,6 +563,7 @@ func update_throttle_and_brake(delta: float, input: Dictionary, velocity_state: 
 		horizontal_velocity += (
 			forward
 			* acceleration_amount
+			* propulsion_multiplier
 			* throttle
 			* delta
 		)
@@ -534,6 +572,7 @@ func update_throttle_and_brake(delta: float, input: Dictionary, velocity_state: 
 		var reverse_velocity: Vector3 = horizontal_velocity + (
 			forward
 			* reverse_acceleration
+			* propulsion_multiplier
 			* throttle
 			* delta
 		)
@@ -898,6 +937,8 @@ func update_visuals_and_effects(delta: float, input: Dictionary) -> void:
 		are_rear_wheels_locked()
 	)
 	car_visuals.update_body_attitude(delta, get_real_velocity())
+	var terrain_strength := grass_blend if ground_contact == GroundContact.GROUNDED else 0.0
+	car_visuals.update_bodywork_transform(delta, terrain_strength, speed_kmh)
 
 	# ------------------------------------------------
 	# EFFECTS
@@ -1783,6 +1824,7 @@ func sample_ground_travel() -> void:
 
 func reset_airborne_state() -> void:
 	ground_contact = GroundContact.CONTACT_LOST
+	grass_blend = 0.0
 	unsupported_time = 0.0
 	ground_travel_vertical_velocity = 0.0
 	last_landing_vertical_velocity = 0.0

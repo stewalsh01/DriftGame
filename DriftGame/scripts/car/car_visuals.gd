@@ -42,10 +42,24 @@ var braking_deceleration_for_full_pitch: float = 10.0
 @export_range(0.0, 1.0, 0.01)
 var sustained_pitch_fraction: float = 0.2
 
+@export_category("Terrain Vibration")
+
+@export var terrain_vibration_enabled: bool = true
+## At 1.0, the offset is bounded by 1 cm vertically and 0.25 degrees per axis.
+@export_range(0.0, 3.0, 0.05)
+var vibration_intensity: float = 1.25
+@export_range(0.5, 15.0, 0.1, "suffix:Hz")
+var vibration_frequency: float = 7.0
+## Ground speed at which vibration reaches full strength.
+@export_range(5.0, 150.0, 1.0, "suffix:km/h")
+var vibration_speed_sensitivity: float = 45.0
+
 const BODY_TELEPORT_DISTANCE: float = 1.0
+const VIBRATION_MIN_SPEED_KMH: float = 3.0
 
 var body_roll_pivot: Node3D
 var body_roll_rest_basis: Basis
+var body_pivot_rest_position: Vector3
 var body_pivot_rest_transform: Transform3D
 var body_roll_angle: float = 0.0
 var body_pitch_angle: float = 0.0
@@ -55,6 +69,8 @@ var roll_was_enabled: bool = false
 var has_body_velocity_sample: bool = false
 var previous_body_velocity: Vector3
 var previous_body_position: Vector3
+var terrain_noise := FastNoiseLite.new()
+var terrain_noise_position: float = 0.0
 
 var visual_config: Dictionary
 var car_model: Node3D
@@ -313,7 +329,11 @@ func setup_body_roll() -> void:
 	# Use the car's axes even when the imported model is rotated or scaled.
 	body_roll_rest_basis = car_model.global_basis.inverse() * car.global_basis
 	body_roll_pivot.basis = body_roll_rest_basis
+	body_pivot_rest_position = body_roll_pivot.position
 	body_pivot_rest_transform = car.global_transform.affine_inverse() * body_roll_pivot.global_transform
+	terrain_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	terrain_noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	terrain_noise.frequency = 1.0
 
 	for visual: Node in car_model.find_children("*", "Node3D", true, false):
 		if visual is MeshInstance3D or visual is Light3D:
@@ -400,7 +420,6 @@ func update_body_attitude(delta: float, movement_velocity: Vector3) -> void:
 
 	if not body_roll_enabled and not body_pitch_enabled:
 		body_roll_angle = 0.0
-		body_roll_pivot.basis = body_roll_rest_basis
 		reset_body_pitch()
 		roll_was_enabled = false
 		has_body_velocity_sample = false
@@ -451,9 +470,29 @@ func update_body_attitude(delta: float, movement_velocity: Vector3) -> void:
 	else:
 		reset_body_pitch()
 
-	body_roll_pivot.basis = body_roll_rest_basis * Basis(Vector3.BACK, body_roll_angle)
+
+func update_bodywork_transform(delta: float, grass_strength: float, speed_kmh: float) -> void:
+	if body_roll_pivot == null:
+		return
+
+	var body_basis := body_roll_rest_basis * Basis(Vector3.BACK, body_roll_angle)
 	if body_pitch_angle != 0.0:
-		body_roll_pivot.basis *= Basis(Vector3.RIGHT, body_pitch_angle)
+		body_basis *= Basis(Vector3.RIGHT, body_pitch_angle)
+	var body_position := body_pivot_rest_position
+
+	if terrain_vibration_enabled and grass_strength > 0.0 and speed_kmh > VIBRATION_MIN_SPEED_KMH:
+		var strength := vibration_intensity * grass_strength * smoothstep(
+			VIBRATION_MIN_SPEED_KMH, vibration_speed_sensitivity, speed_kmh
+		)
+		terrain_noise_position += delta * vibration_frequency
+		var lift := terrain_noise.get_noise_2d(terrain_noise_position, 0.0) * 0.01 * strength
+		var angle_scale := deg_to_rad(0.25) * strength
+		var pitch := terrain_noise.get_noise_2d(terrain_noise_position, 31.0) * angle_scale
+		var roll := terrain_noise.get_noise_2d(terrain_noise_position, 67.0) * angle_scale
+		body_position += body_roll_rest_basis * Vector3(0.0, lift, 0.0)
+		body_basis *= Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, pitch)
+
+	body_roll_pivot.transform = Transform3D(body_basis, body_position)
 
 
 func get_requested_pitch(longitudinal_acceleration: float, prior_forward_speed: float) -> float:
