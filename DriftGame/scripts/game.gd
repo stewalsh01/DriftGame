@@ -16,6 +16,8 @@ var countdown_sound_volume: float = -9.0
 
 var countdown_remaining: float = 0.0
 var countdown_number: int = 0
+var location_terrains: Array[Node] = []
+var terrain_camera: Camera3D
 
 
 func _enter_tree() -> void:
@@ -28,6 +30,9 @@ func _ready() -> void:
 	var selected_location: Node3D = LocationSelection.selected_location.instantiate()
 	selected_location.name = "Location"
 	add_child(selected_location)
+	location_terrains = selected_location.find_children("*", "Terrain3D", true, false)
+	set_process(not location_terrains.is_empty())
+	update_terrain_camera()
 	if "track_id" in selected_location:
 		$LapManager.initialize_track(selected_location.track_id)
 		$LapManager.initialize_trophies(selected_location)
@@ -100,6 +105,21 @@ func _ready() -> void:
 		countdown_sound.volume_db = countdown_sound_volume
 		show_countdown_number(ceili(countdown_remaining))
 		set_physics_process(true)
+
+
+func _process(_delta: float) -> void:
+	update_terrain_camera()
+
+
+func update_terrain_camera() -> void:
+	var active_camera := get_viewport().get_camera_3d()
+	if active_camera == null or active_camera == terrain_camera:
+		return
+
+	# Terrain3D keeps tracking its previous camera while that node is alive.
+	for terrain: Terrain3D in location_terrains:
+		terrain.set_camera(active_camera)
+	terrain_camera = active_camera
 
 
 func _physics_process(delta: float) -> void:
