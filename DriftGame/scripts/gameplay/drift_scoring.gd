@@ -53,6 +53,7 @@ var risk_bonus_threshold: float = 0.30
 @onready var skid_marks = $"../SkidMarks"
 @onready var track_direction = $"../TrackDirection"
 @onready var track_progress = $"../TrackProgress"
+@onready var score_audio = $ScoreAudio
 
 @onready var wrong_way_label: Label = $"../HUD/WrongWayLabel"
 @onready var combo_progress_bar: ProgressBar = $"../HUD/ComboProgressBar"
@@ -150,6 +151,7 @@ func _physics_process(delta: float) -> void:
 		is_scoring = false
 
 	# Update the accumulating risk bonus.
+	var score_before_accrual := current_drift_score
 	update_risk_bonus(delta, scoring_delta, is_scoring, in_danger_zone)
 
 	# Retracing pauses accrual but keeps a physically valid drift and its points active.
@@ -211,6 +213,8 @@ func _physics_process(delta: float) -> void:
 
 		if combo_timer <= 0.0:
 			bank_current_drift()
+
+	score_audio.update_live_score(current_drift_score - score_before_accrual, delta)
 
 	# ============================================================
 	# SCORE DISPLAY
@@ -335,6 +339,7 @@ func get_drift_score_color(risk_level: float) -> Color:
 
 
 func animate_score_loss() -> void:
+	score_audio.play_score_lost()
 	clear_score_loss_animation()
 
 	score_label.position = score_start_position
@@ -470,6 +475,7 @@ func bank_current_drift() -> void:
 	)
 
 	total_score += final_score
+	score_audio.play_score_banked()
 	score_banked.emit(final_score)
 
 	banked_score_label.text = "+%d" % final_score
