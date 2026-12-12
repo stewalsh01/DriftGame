@@ -6,6 +6,7 @@ signal road_mesh_regenerated
 const TrackSurface = preload("res://DriftGame/scripts/world/track_surface_mesh.gd")
 const KerbTerrainFitter = preload("res://DriftGame/scripts/world/kerb_terrain_fitter.gd")
 const Kerb = preload("res://DriftGame/scripts/world/track_kerb.gd")
+const Barrier = preload("res://DriftGame/scripts/world/track_barrier.gd")
 const KerbMeshLibrary = preload("res://DriftGame/scripts/world/kerb_mesh_library.gd")
 
 @export_tool_button("Generate Road") var generate_button = update_road
@@ -48,6 +49,11 @@ var fit_kerb_terrain_button = fit_terrain_to_kerbs
 ## Original and last fitted heights by terrain vertex, saved for refitting after a move or removal.
 @export_storage var kerb_terrain_fit: Dictionary[Vector2i, Vector2] = {}
 @export_storage var kerb_mesh_library: KerbMeshLibrary
+@export_storage var barrier_mesh_library: KerbMeshLibrary
+@export_storage var generated_library_revision: String = ""
+
+var pending_kerbs: KerbMeshLibrary
+var pending_barriers: KerbMeshLibrary
 
 var _bank_point_distances := PackedFloat32Array()
 var _bank_curve_id: int = -1
@@ -79,81 +85,136 @@ func _ready() -> void:
 	#update_road()
 
 
+func _validate_property(property: Dictionary) -> void:
+	# Keep legacy external references readable, and derive new ones from the scene's file path.
+	if property.name in [&"kerb_mesh_library", &"barrier_mesh_library"]:
+		property.usage &= ~PROPERTY_USAGE_STORAGE
+
+
+func get_generated_library(is_barrier: bool) -> KerbMeshLibrary:
+	var current := barrier_mesh_library if is_barrier else kerb_mesh_library
+	if current != null or owner == null or owner.scene_file_path.is_empty():
+		return current
+	var suffix := "_barriers.res" if is_barrier else "_kerbs.res"
+	var path := owner.scene_file_path.get_basename() + suffix
+	if ResourceLoader.exists(path):
+		current = ResourceLoader.load(path) as KerbMeshLibrary
+		if is_barrier:
+			barrier_mesh_library = current
+		else:
+			kerb_mesh_library = current
+	return current
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_EDITOR_PRE_SAVE:
-		for kerb in Kerb.find_for_road(self):
-			kerb.rebuild_preview()
-	if what == NOTIFICATION_EDITOR_POST_SAVE and owner != null and not owner.scene_file_path.is_empty():
-		# After Save As, the new scene path is only known once the first save succeeds.
-		persist_kerb_meshes.call_deferred(owner.scene_file_path)
+		prepare_generated_save()
+	elif what == NOTIFICATION_EDITOR_POST_SAVE and owner != null:
+		finish_generated_save(owner.scene_file_path)
 
 
-func persist_kerb_meshes(scene_path: String) -> void:
-	if owner == null or owner.scene_file_path != scene_path:
+func prepare_generated_save() -> void:
+	pending_kerbs = collect_generated_meshes(Kerb.find_for_road(self))
+	pending_barriers = collect_generated_meshes(Barrier.find_for_road(self))
+	if (
+		not pending_kerbs.meshes.is_empty() or not pending_barriers.meshes.is_empty()
+		or kerb_mesh_library != null or barrier_mesh_library != null or not generated_library_revision.is_empty()
+	):
+		var kerb_ids := pending_kerbs.meshes.keys()
+		var barrier_ids := pending_barriers.meshes.keys()
+		kerb_ids.sort()
+		barrier_ids.sort()
+		generated_library_revision = JSON.stringify([kerb_ids, barrier_ids]).sha256_text()
+
+
+func finish_generated_save(scene_path: String) -> void:
+	var kerbs := pending_kerbs
+	var barriers := pending_barriers
+	pending_kerbs = null
+	pending_barriers = null
+	if kerbs == null or barriers == null or generated_library_revision.is_empty():
 		return
-	var previous := kerb_mesh_library
-	var needs_scene_update := false
-	for kerb in Kerb.find_for_road(self):
-		if kerb.mesh != kerb.baked_mesh:
-			needs_scene_update = true
-	var result := save_kerb_meshes(scene_path.get_basename() + "_kerbs.res")
-	if result != OK:
-		push_error("Could not save the circuit's kerb meshes: " + error_string(result))
+	# Save As sets the path after the first write. Verify that write succeeded
+	# before touching either library, especially when the old path is retained.
+	var marker := 'generated_library_revision = "%s"' % generated_library_revision
+	if scene_path.is_empty() or not FileAccess.get_file_as_string(scene_path).replace("\r", "").contains("\n" + marker + "\n"):
 		return
-	if not needs_scene_update and previous == kerb_mesh_library:
-		return
+	var kerb_path := scene_path.get_basename() + "_kerbs.res"
+	var barrier_path := scene_path.get_basename() + "_barriers.res"
+	var result := publish_generated_library(kerbs, kerb_path)
+	if result == OK and FileAccess.file_exists(kerb_path):
+		kerb_mesh_library = ResourceLoader.load(kerb_path) as KerbMeshLibrary
+	elif result != OK:
+		push_error("Kerb library could not be saved. Authored settings were saved. Retry saving the scene: " + error_string(result))
+	result = publish_generated_library(barriers, barrier_path)
+	if result == OK and FileAccess.file_exists(barrier_path):
+		barrier_mesh_library = ResourceLoader.load(barrier_path) as KerbMeshLibrary
+	elif result != OK:
+		push_error("Barrier library could not be saved. Authored settings were saved. Retry saving the scene: " + error_string(result))
 
-	if EditorInterface.get_edited_scene_root() == owner:
-		EditorInterface.save_scene_as(scene_path, false)
-	else:
-		# Save All also notifies inactive tabs. Keep their saved PackedScene in sync.
-		var packed := ResourceLoader.load(scene_path, "PackedScene") as PackedScene
-		result = packed.pack(owner) if packed != null else ERR_CANT_OPEN
-		if result == OK:
-			result = ResourceSaver.save(packed, scene_path)
-	if result != OK:
-		push_error("Could not update the circuit's kerb mesh references: " + error_string(result))
 
-
-func save_kerb_meshes(path: String) -> Error:
-	var kerbs := Kerb.find_for_road(self)
-	var meshes: Dictionary[String, ArrayMesh] = {}
-	var ids: Dictionary[TrackKerb, String] = {}
-	for kerb in kerbs:
-		if owner != null and kerb.owner != owner:
+func collect_generated_meshes(nodes: Array) -> KerbMeshLibrary:
+	var library := KerbMeshLibrary.new()
+	for node in nodes:
+		if owner != null and node.owner != owner:
 			continue
-		kerb.rebuild_preview()
-		var preview := kerb.mesh as ArrayMesh
+		node.rebuild_preview()
+		var preview := node.mesh as ArrayMesh
 		if preview == null:
+			node.baked_mesh_id = ""
 			continue
-		var id := kerb.baked_mesh_id if preview == kerb.baked_mesh else KerbMeshLibrary.mesh_id(preview)
-		ids[kerb] = id
-		meshes[id] = preview
+		var shape: ConcavePolygonShape3D
+		if node is Barrier:
+			shape = node.generated_shape
+		var id := KerbMeshLibrary.mesh_id(preview, shape)
+		node.baked_mesh_id = id
+		library.meshes[id] = preview
+		if shape != null:
+			library.shapes[id] = shape
+	return library
 
-	if meshes.is_empty() and kerb_mesh_library == null:
+
+func publish_generated_library(library: KerbMeshLibrary, path: String) -> Error:
+	var current: KerbMeshLibrary
+	if FileAccess.file_exists(path):
+		current = ResourceLoader.load(path) as KerbMeshLibrary
+		if current == null:
+			return ERR_FILE_UNRECOGNIZED
+	elif library.meshes.is_empty():
 		return OK
-	var same_library := (
-		kerb_mesh_library != null and kerb_mesh_library.resource_path == path
-		and FileAccess.file_exists(path) and kerb_mesh_library.meshes.size() == meshes.size()
-	)
-	if same_library:
-		for id in meshes:
-			if not kerb_mesh_library.meshes.has(id):
-				same_library = false
-				break
-	if not same_library:
-		var library := KerbMeshLibrary.new()
-		library.meshes = meshes
-		var result := ResourceSaver.save(library, path, ResourceSaver.FLAG_COMPRESS)
-		if result != OK:
-			return result
-		library.take_over_path(path)
-		kerb_mesh_library = library
 
-	for kerb in kerbs:
-		if owner == null or kerb.owner == owner:
-			kerb.baked_mesh_id = ids.get(kerb, "")
-			kerb.baked_mesh = kerb.mesh as ArrayMesh
+	if current != null and current.meshes.size() == library.meshes.size() and current.shapes.size() == library.shapes.size():
+		var same := true
+		for id in library.meshes:
+			if not current.meshes.has(id) or current.shapes.has(id) != library.shapes.has(id):
+				same = false
+				break
+		if same:
+			return OK
+
+	# Publish only a complete binary. A failed write leaves the prior file intact.
+	var staging := "%s.%s-%s" % [path.get_basename(), OS.get_process_id(), Time.get_ticks_usec()]
+	var temporary := staging + ".saving.res"
+	var backup := staging + ".backup.res"
+	var result := ResourceSaver.save(library, temporary, ResourceSaver.FLAG_COMPRESS)
+	if result == OK and current != null:
+		var uid := ResourceLoader.get_resource_uid(path)
+		if uid != ResourceUID.INVALID_ID:
+			result = ResourceSaver.set_uid(temporary, uid)
+	# Windows can remove the destination before a replacement rename succeeds.
+	if result == OK and current != null:
+		result = DirAccess.rename_absolute(path, backup)
+	if result == OK:
+		result = DirAccess.rename_absolute(temporary, path)
+	if result != OK:
+		if FileAccess.file_exists(backup) and DirAccess.rename_absolute(backup, path) != OK:
+			push_error("The previous generated library is preserved at " + backup)
+		if FileAccess.file_exists(temporary):
+			DirAccess.remove_absolute(temporary)
+		return result
+	if FileAccess.file_exists(backup):
+		DirAccess.remove_absolute(backup)
+	library.take_over_path(path)
 	return OK
 
 
