@@ -2,59 +2,32 @@
 extends RefCounted
 
 const TrackSurface = preload("res://DriftGame/scripts/world/track_surface_mesh.gd")
-const Kerb = preload("res://DriftGame/scripts/world/track_kerb.gd")
-const CLEARANCE: float = 0.045
-const HEIGHT_EPSILON: float = 0.0001
-
-
-static func plan(road: MeshInstance3D, terrain: Terrain3D, previous: Dictionary[Vector2i, Vector2]) -> Dictionary:
-	var footprint := TrackSurface.new()
-	for kerb in Kerb.find_for_road(road):
-		footprint.add_mesh(kerb, kerb.build_kerb_mesh(true))
-	var asphalt := TrackSurface.new()
-	if not footprint.faces.is_empty():
-		asphalt.add_mesh(road, road.mesh)
-	var spacing := terrain.get_vertex_spacing()
-	var support := spacing * 1.42
-	var reach := support + spacing * 2.0
-	var nearest := find_nearby_vertices(footprint.faces, spacing, reach)
-	var affected: Dictionary = nearest.duplicate()
-	affected.merge(previous)
-
-	var before: Dictionary[Vector2i, float] = {}
-	var after: Dictionary[Vector2i, float] = {}
-	var fitted: Dictionary[Vector2i, Vector2] = {}
-	for key: Vector2i in affected:
+static func shape_terrain(
+	footprint: TrackSurface, asphalt: TrackSurface, spacing: float, clearance: float,
+	base_height: Callable, heights: Dictionary[Vector2i, float], preserve_verge: bool
+) -> void:
+	var support := 0.0 if preserve_verge else spacing * 1.42
+	var reach := spacing * 1.42 if preserve_verge else support + spacing * 2.0
+	var nearest := find_nearby_vertices(footprint.faces, spacing, reach, preserve_verge)
+	for key in nearest:
 		var point := Vector2(key) * spacing
 		var world := Vector3(point.x, 0.0, point.y)
-		var current := terrain.data.get_height(world)
-		if is_nan(current):
+		var original: float = base_height.call(key)
+		if not is_finite(original):
 			continue
-		var last: Vector2 = previous.get(key, Vector2(current, current))
-		# Preserve independent terrain edits made since the last fit.
-		var original := last.x if absf(current - last.y) < HEIGHT_EPSILON else current
-		var height := original
-		if nearest.has(key):
-			var sample: Vector2 = nearest[key]
-			var weight := 1.0 - smoothstep(support, reach, sqrt(sample.x))
-			var target := sample.y - CLEARANCE
-			var road_face := asphalt.sample(Vector3(world.x, original, world.z), 2.0)
-			if road_face != null:
-				# Terrain beneath asphalt can be cleared, but never raised into the road.
-				target = minf(original, minf(target, road_face.height_at(point) - CLEARANCE))
-			height = lerpf(original, target, weight)
-			if absf(height - original) >= HEIGHT_EPSILON:
-				fitted[key] = Vector2(original, height)
-			else:
-				height = original
-		if absf(height - current) >= HEIGHT_EPSILON:
-			before[key] = current
-			after[key] = height
-	return {"before": before, "after": after, "fitted": fitted}
+		var sample: Vector2 = nearest[key]
+		var weight := 1.0 - smoothstep(support, reach, sqrt(sample.x))
+		var target := sample.y - clearance
+		var road_face := asphalt.sample(Vector3(world.x, original, world.z), INF)
+		if road_face != null:
+			if preserve_verge:
+				continue
+			target = minf(original, minf(target, road_face.height_at(point) - clearance))
+		heights[key] = lerpf(original, target, weight)
 
 
 static func find_nearby_vertices(
-	faces: Array[TrackSurface.Face], spacing: float, reach: float
+	faces: Array[TrackSurface.Face], spacing: float, reach: float, preserve_verge: bool
 ) -> Dictionary[Vector2i, Vector2]:
 	var nearest: Dictionary[Vector2i, Vector2] = {}
 	var reach_squared := reach * reach
@@ -66,10 +39,13 @@ static func find_nearby_vertices(
 			for z in range(first.y, last.y + 1):
 				var key := Vector2i(x, z)
 				var point := Vector2(key) * spacing
-				var distance := face.distance_squared_to(point)
+				var closest := face.closest_point(point)
+				var distance := closest.distance_squared_to(point)
 				if distance >= reach_squared:
 					continue
-				var height := face.height_at(point)
+				# In a generated verge, ease in from the actual kerb edge.
+				# Extending a steep triangle's plane can cut into the verge.
+				var height := face.height_at(closest if preserve_verge else point)
 				var old: Vector2 = nearest.get(key, Vector2(INF, INF))
 				if distance < old.x or (is_equal_approx(distance, old.x) and height < old.y):
 					nearest[key] = Vector2(distance, height)

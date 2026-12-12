@@ -8,6 +8,8 @@ const KerbTerrainFitter = preload("res://DriftGame/scripts/world/kerb_terrain_fi
 const Kerb = preload("res://DriftGame/scripts/world/track_kerb.gd")
 const Barrier = preload("res://DriftGame/scripts/world/track_barrier.gd")
 const KerbMeshLibrary = preload("res://DriftGame/scripts/world/kerb_mesh_library.gd")
+const TerrainEditor = preload("res://DriftGame/scripts/world/track_terrain_editor.gd")
+const TerrainHistory = preload("res://DriftGame/scripts/world/track_terrain_history.gd")
 
 @export_tool_button("Generate Road") var generate_button = update_road
 
@@ -34,26 +36,80 @@ var banking_angle: float = 0.0:
 		banking_angle = value
 		update_road()
 
+## Persistent authored overrides. Inspector accessors also read the defaults
+## when a tool script is reloaded into an existing scene.
+@export_storage var terrain_setting_overrides: Dictionary = {}
+
 @export_group("Terrain Blending")
 
-@export_range(1.0, 20.0, 0.5) var shoulder_width: float = 5.0
-
-@export_range(0.0, 1.0, 0.05) var shoulder_smoothing: float = 1.0
+@export_range(0.0, 0.2, 0.005, "suffix:m") var road_clearance: float = 0.04:
+	get:
+		return terrain_setting_overrides.get(&"road_clearance", 0.04)
+	set(value):
+		terrain_setting_overrides[&"road_clearance"] = value
+@export_range(0.0, 20.0, 0.25, "suffix:m") var left_verge_width: float = 4.0:
+	get:
+		return terrain_setting_overrides.get(&"left_verge_width", 4.0)
+	set(value):
+		terrain_setting_overrides[&"left_verge_width"] = value
+@export_range(0.0, 20.0, 0.25, "suffix:m") var right_verge_width: float = 4.0:
+	get:
+		return terrain_setting_overrides.get(&"right_verge_width", 4.0)
+	set(value):
+		terrain_setting_overrides[&"right_verge_width"] = value
+@export_range(-15.0, 15.0, 0.5, "degrees") var left_verge_cross_slope: float = 0.0:
+	get:
+		return terrain_setting_overrides.get(&"left_verge_cross_slope", 0.0)
+	set(value):
+		terrain_setting_overrides[&"left_verge_cross_slope"] = value
+@export_range(-15.0, 15.0, 0.5, "degrees") var right_verge_cross_slope: float = 0.0:
+	get:
+		return terrain_setting_overrides.get(&"right_verge_cross_slope", 0.0)
+	set(value):
+		terrain_setting_overrides[&"right_verge_cross_slope"] = value
+## Base blend width measured from the outside edge of each verge.
+@export_range(1.0, 20.0, 0.5, "suffix:m") var shoulder_width: float = 12.0:
+	get:
+		return terrain_setting_overrides.get(&"shoulder_width", 12.0)
+	set(value):
+		terrain_setting_overrides[&"shoulder_width"] = value
+@export_range(0.0, 1.0, 0.05) var shoulder_smoothing: float = 1.0:
+	get:
+		return terrain_setting_overrides.get(&"shoulder_smoothing", 1.0)
+	set(value):
+		terrain_setting_overrides[&"shoulder_smoothing"] = value
+## Slope target for widening the blend where space permits. Zero disables widening.
+@export_range(0.0, 45.0, 0.5, "degrees") var blend_slope_target: float = 18.0:
+	get:
+		return terrain_setting_overrides.get(&"blend_slope_target", 18.0)
+	set(value):
+		terrain_setting_overrides[&"blend_slope_target"] = value
 
 @export_tool_button("Generate Terrain Shoulders")
 var generate_shoulders_button = generate_terrain_shoulders
 
+@export_tool_button("Enforce Road Clearance")
+var enforce_clearance_button = enforce_road_clearance
+
 @export_tool_button("Fit Terrain to Kerbs")
 var fit_kerb_terrain_button = fit_terrain_to_kerbs
 
-## Original and last fitted heights by terrain vertex, saved for refitting after a move or removal.
+@export_tool_button("Restore Terrain Before Generation")
+var restore_terrain_button = restore_terrain_before_generation
+
+@export_tool_button("Clear Kerb Restoration Data")
+var clear_kerb_history_button = clear_kerb_restoration_data
+
+## Legacy kerb snapshot, migrated to external history on the first terrain edit.
 @export_storage var kerb_terrain_fit: Dictionary[Vector2i, Vector2] = {}
+@export_storage var terrain_history_revision: String = ""
 @export_storage var kerb_mesh_library: KerbMeshLibrary
 @export_storage var barrier_mesh_library: KerbMeshLibrary
 @export_storage var generated_library_revision: String = ""
 
 var pending_kerbs: KerbMeshLibrary
 var pending_barriers: KerbMeshLibrary
+var terrain_history: TerrainHistory
 
 var _bank_point_distances := PackedFloat32Array()
 var _bank_curve_id: int = -1
@@ -108,9 +164,12 @@ func get_generated_library(is_barrier: bool) -> KerbMeshLibrary:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_EDITOR_PRE_SAVE:
+		if not terrain_history_revision.is_empty():
+			get_terrain_history()
 		prepare_generated_save()
 	elif what == NOTIFICATION_EDITOR_POST_SAVE and owner != null:
 		finish_generated_save(owner.scene_file_path)
+		save_terrain_history(owner.scene_file_path)
 
 
 func prepare_generated_save() -> void:
@@ -192,17 +251,21 @@ func publish_generated_library(library: KerbMeshLibrary, path: String) -> Error:
 		if same:
 			return OK
 
+	return publish_binary(library, path, current != null)
+
+
+func publish_binary(resource: Resource, path: String, replace_existing: bool) -> Error:
 	# Publish only a complete binary. A failed write leaves the prior file intact.
 	var staging := "%s.%s-%s" % [path.get_basename(), OS.get_process_id(), Time.get_ticks_usec()]
 	var temporary := staging + ".saving.res"
 	var backup := staging + ".backup.res"
-	var result := ResourceSaver.save(library, temporary, ResourceSaver.FLAG_COMPRESS)
-	if result == OK and current != null:
+	var result := ResourceSaver.save(resource, temporary, ResourceSaver.FLAG_COMPRESS)
+	if result == OK and replace_existing:
 		var uid := ResourceLoader.get_resource_uid(path)
 		if uid != ResourceUID.INVALID_ID:
 			result = ResourceSaver.set_uid(temporary, uid)
 	# Windows can remove the destination before a replacement rename succeeds.
-	if result == OK and current != null:
+	if result == OK and replace_existing:
 		result = DirAccess.rename_absolute(path, backup)
 	if result == OK:
 		result = DirAccess.rename_absolute(temporary, path)
@@ -214,7 +277,7 @@ func publish_generated_library(library: KerbMeshLibrary, path: String) -> Error:
 		return result
 	if FileAccess.file_exists(backup):
 		DirAccess.remove_absolute(backup)
-	library.take_over_path(path)
+	resource.take_over_path(path)
 	return OK
 
 
@@ -428,224 +491,127 @@ func get_width_at_distance(_curve: Curve3D, _distance: float) -> float:
 	return road_width
 
 
+func generate_terrain_shoulders() -> void:
+	edit_terrain("Generate Terrain Shoulders", TerrainEditor.Action.SHOULDERS)
+
+
+func enforce_road_clearance() -> void:
+	edit_terrain("Enforce Road Clearance", TerrainEditor.Action.CLEARANCE)
+
+
 func fit_terrain_to_kerbs() -> void:
+	edit_terrain("Fit Terrain to Kerbs", TerrainEditor.Action.KERBS)
+
+
+func restore_terrain_before_generation() -> void:
+	edit_terrain("Restore Terrain Before Generation", TerrainEditor.Action.RESTORE)
+
+
+func clear_kerb_restoration_data() -> void:
+	if not Engine.is_editor_hint():
+		return
+	var history := get_terrain_history()
+	if history == null or history.kerbs.is_empty():
+		return
+	var cleared := TerrainHistory.new()
+	cleared.shoulders.assign(history.shoulders)
+	commit_terrain_edit("Clear Kerb Restoration Data", {}, {}, history, cleared)
+
+
+func edit_terrain(label: String, action: TerrainEditor.Action) -> void:
 	if not Engine.is_editor_hint():
 		return
 	var terrain := get_node_or_null("../../Terrain3D") as Terrain3D
 	if terrain == null or terrain.data == null:
-		push_warning("Fit Terrain to Kerbs requires this location's Terrain3D node.")
+		push_warning(label + " requires this location's Terrain3D node.")
 		return
-	var fit := KerbTerrainFitter.plan(self, terrain, kerb_terrain_fit)
-	if fit.after.is_empty() and fit.fitted == kerb_terrain_fit:
+	var history := get_terrain_history()
+	if history == null:
 		return
+	var planner := TerrainEditor.new()
+	var plan := planner.plan(self, terrain, history, action)
+	if plan.is_empty():
+		return
+	print("%s: %d terrain vertices changed. %s" % [label, plan.after.size(), planner.settings])
+	if (plan.after.is_empty() and plan.history.shoulders == history.shoulders
+		and plan.history.kerbs == history.kerbs and plan.history.kerb_footprints == history.kerb_footprints):
+		return
+	commit_terrain_edit(label, plan.before, plan.after, history, plan.history)
 
+
+func commit_terrain_edit(
+	label: String, before: Dictionary[Vector2i, float], after: Dictionary[Vector2i, float],
+	previous: TerrainHistory, updated: TerrainHistory
+) -> void:
 	var undo := EditorInterface.get_editor_undo_redo()
-	undo.create_action("Fit Terrain to Kerbs", UndoRedo.MERGE_DISABLE, self)
-	undo.add_do_method(self, &"apply_kerb_terrain_fit", fit.after, fit.fitted)
-	undo.add_undo_method(self, &"apply_kerb_terrain_fit", fit.before, kerb_terrain_fit)
+	undo.create_action(label, UndoRedo.MERGE_DISABLE, self)
+	undo.add_do_method(self, &"apply_terrain_edit", after, updated)
+	undo.add_undo_method(self, &"apply_terrain_edit", before, previous)
 	undo.commit_action()
 
 
-func apply_kerb_terrain_fit(heights: Dictionary[Vector2i, float], fitted: Dictionary[Vector2i, Vector2]) -> void:
+func apply_terrain_edit(heights: Dictionary[Vector2i, float], history: TerrainHistory) -> void:
 	if not Engine.is_editor_hint():
 		return
-	var terrain := get_node_or_null("../../Terrain3D") as Terrain3D
-	if terrain != null and terrain.data != null:
-		KerbTerrainFitter.apply_heights(terrain, heights)
-		kerb_terrain_fit = fitted
-
-
-func generate_terrain_shoulders() -> void:
-	if not Engine.is_editor_hint():
-		return
-
-	var road_path := get_node_or_null("../RoadPath") as Path3D
-	var terrain := get_node_or_null("../../Terrain3D") as Terrain3D
-
-	if road_path == null or road_path.curve == null or terrain == null:
-		push_error("RoadPath or Terrain3D not found.")
-		return
-
-	var curve: Curve3D = road_path.curve
-	var length: float = curve.get_baked_length()
-
-	if length <= 0.0:
-		return
-
-	_rebuild_bank_cache(curve)
-
-	var data: Terrain3DData = terrain.data
-	var half_width: float = road_width * 0.5
-	var total_width: float = half_width + shoulder_width
-	var segment_count: int = maxi(3, ceili(length / sample_distance))
-
-	# Sample the road centreline in world coordinates.
-	var road_points: Array[Vector3] = []
-	var road_left_edges: Array[Vector3] = []
-	var road_right_edges: Array[Vector3] = []
-
-	# Sample the exact same road edges used by the road mesh.
-	for i in range(segment_count + 1):
-		var distance: float = length * float(i) / float(segment_count)
-
-		var edges: Array[Vector3] = get_road_edges(
-			road_path,
-			distance
-		)
-
-		if edges.size() != 2:
+	if not heights.is_empty():
+		var terrain := get_node_or_null("../../Terrain3D") as Terrain3D
+		if terrain == null or terrain.data == null:
 			return
+		KerbTerrainFitter.apply_heights(terrain, heights)
+	terrain_history = history
+	terrain_history_revision = history.revision()
+	kerb_terrain_fit = {}
 
-		var left: Vector3 = edges[0]
-		var right: Vector3 = edges[1]
 
-		road_left_edges.append(left)
-		road_right_edges.append(right)
-		road_points.append((left + right) * 0.5)
+func get_terrain_history() -> TerrainHistory:
+	if terrain_history != null:
+		return terrain_history
+	if not terrain_history_revision.is_empty():
+		var scene_path := owner.scene_file_path if owner != null else ""
+		if not scene_path.is_empty():
+			var path := terrain_history_path(scene_path)
+			if ResourceLoader.exists(path):
+				var history := ResourceLoader.load(path) as TerrainHistory
+				if history != null and history.revision() == terrain_history_revision:
+					terrain_history = history
+					return history
+		push_error("Track terrain restoration data is missing or does not match this scene. Restore its terrain fit resource before editing.")
+		return null
+	var legacy := TerrainHistory.new()
+	legacy.kerbs.assign(kerb_terrain_fit)
+	return legacy
 
-	# Find terrain pixels inside the road and shoulder area.
-	var affected_pixels: Dictionary = {}
 
-	for i in range(segment_count):
-		var start: Vector3 = road_points[i]
-		var finish: Vector3 = road_points[i + 1]
+func terrain_history_path(scene_path: String) -> String:
+	return scene_path.get_basename() + "_terrain_fit.res"
 
-		var min_x: int = floori(minf(start.x, finish.x) - total_width - 1.0)
-		var max_x: int = ceili(maxf(start.x, finish.x) + total_width + 1.0)
-		var min_z: int = floori(minf(start.z, finish.z) - total_width - 1.0)
-		var max_z: int = ceili(maxf(start.z, finish.z) + total_width + 1.0)
 
-		for x in range(min_x, max_x + 1):
-			for z in range(min_z, max_z + 1):
-				affected_pixels[Vector2i(x, z)] = true
-
-	var changes: Dictionary = {}
-
-	for pixel: Vector2i in affected_pixels:
-		var position_2d := Vector2(float(pixel.x), float(pixel.y))
-		var nearest_distance: float = INF
-		var nearest_side: float = 0.0
-		var nearest_left: Vector3 = Vector3.ZERO
-		var nearest_right: Vector3 = Vector3.ZERO
-
-		# Find the closest point on any road segment.
-		for i in range(segment_count):
-			var start: Vector3 = road_points[i]
-			var finish: Vector3 = road_points[i + 1]
-
-			var a := Vector2(start.x, start.z)
-			var b := Vector2(finish.x, finish.z)
-			var segment := b - a
-
-			var t: float = 0.0
-
-			if segment.length_squared() > 0.000001:
-				t = clampf(
-					(position_2d - a).dot(segment) / segment.length_squared(),
-					0.0,
-					1.0
-				)
-
-			var nearest := a.lerp(b, t)
-			var distance_to_road: float = position_2d.distance_to(nearest)
-
-			if distance_to_road < nearest_distance:
-				nearest_distance = distance_to_road
-
-				nearest_left = road_left_edges[i].lerp(road_left_edges[i + 1], t)
-				nearest_right = road_right_edges[i].lerp(road_right_edges[i + 1], t)
-
-				if segment.length_squared() > 0.000001:
-					nearest_side = segment.cross(position_2d - nearest) / segment.length()
-				else:
-					nearest_side = 0.0
-
-		if nearest_distance > total_width:
-			continue
-
-		var terrain_position := Vector3(
-			float(pixel.x),
-			0.0,
-			float(pixel.y)
-		)
-
-		var original_height: float = data.get_height(terrain_position)
-
-		if is_nan(original_height):
-			continue
-
-		# Match the road's banked surface at this lateral position.
-		# Calculate the height directly from the road's actual edges.
-		var lateral_progress: float = clampf(
-			(nearest_side + half_width) / road_width,
-			0.0,
-			1.0
-		)
-
-		var road_surface_height: float = lerpf(
-			nearest_left.y,
-			nearest_right.y,
-			lateral_progress
-		)
-
-		var edge_progress: float = clampf(
-			nearest_distance / half_width,
-			0.0,
-			1.0
-		)
-
-		var bank_angle: float = atan2(
-			nearest_right.y - nearest_left.y,
-			road_width
-		)
-
-		var bank_strength: float = clampf(
-			absf(bank_angle) / deg_to_rad(25.0),
-			0.0,
-			1.0
-		)
-
-		# No edge clearance on flat roads.
-		# Increase to 2 cm on heavily banked sections.
-		var edge_clearance: float = lerpf(
-			0.0,
-			0.04,
-			bank_strength
-		)
-
-		var clearance: float = lerpf(
-			0.10,
-			edge_clearance,
-			edge_progress
-		)
-
-		# Additional clearance beneath steep banking.
-		clearance += 0.03 * bank_strength * (1.0 - edge_progress)
-
-		var target_height: float = road_surface_height - clearance
-
-		var weight: float = 1.0
-
-		if nearest_distance > half_width:
-			var blend: float = clampf(
-				(nearest_distance - half_width) / shoulder_width,
-				0.0,
-				1.0
-			)
-
-			var smooth_blend: float = blend * blend * (3.0 - 2.0 * blend)
-			blend = lerpf(blend, smooth_blend, shoulder_smoothing)
-			weight = 1.0 - blend
-
-		changes[pixel] = lerpf(original_height, target_height, weight)
-
-	# Apply each terrain pixel exactly once.
-	for pixel: Vector2i in changes:
-		data.set_height(
-			Vector3(float(pixel.x), 0.0, float(pixel.y)),
-			changes[pixel]
-		)
-
-	data.update_maps()
-
-	print("Terrain shoulders generated: ", changes.size(), " pixels")
+func save_terrain_history(scene_path: String) -> void:
+	# Use the saved scene's final path, including when using Save As.
+	# Skip ordinary saves when there is no history or the binary matches.
+	if terrain_history_revision.is_empty() or scene_path.is_empty():
+		return
+	var marker := 'terrain_history_revision = "%s"' % terrain_history_revision
+	if not FileAccess.get_file_as_string(scene_path).replace("\r", "").contains("\n" + marker + "\n"):
+		return
+	var path := terrain_history_path(scene_path)
+	var exists := FileAccess.file_exists(path)
+	if exists:
+		var stored := ResourceLoader.load(path) as TerrainHistory
+		if stored == null:
+			push_error("Cannot replace an unrecognised terrain restoration resource at " + path)
+			return
+		if stored.revision() == terrain_history_revision:
+			return
+	# On Save As, load from the original path before writing to the destination.
+	if terrain_history == null:
+		push_error("Terrain restoration data was unavailable for this save. Reopen the original scene before trying again.")
+		return
+	# Save a new resource so the open scene's undo history keeps its own copy.
+	var output := TerrainHistory.new()
+	output.shoulders.assign(terrain_history.shoulders)
+	output.kerbs.assign(terrain_history.kerbs)
+	output.kerb_footprints.assign(terrain_history.kerb_footprints)
+	var result := publish_binary(output, path, exists)
+	if result != OK:
+		push_error("Could not save terrain restoration data. Keep the scene open and retry saving: " + error_string(result))

@@ -29,14 +29,18 @@ class Face:
 	func bounds() -> Rect2:
 		return Rect2(footprint[0], Vector2.ZERO).expand(footprint[1]).expand(footprint[2])
 
-	func distance_squared_to(point: Vector2) -> float:
+	func closest_point(point: Vector2) -> Vector2:
 		if contains(point):
-			return 0.0
+			return point
+		var result := footprint[0]
 		var distance := INF
 		for i in range(3):
 			var closest := Geometry2D.get_closest_point_to_segment(point, footprint[i], footprint[(i + 1) % 3])
-			distance = minf(distance, closest.distance_squared_to(point))
-		return distance
+			var difference := closest.distance_squared_to(point)
+			if difference < distance:
+				result = closest
+				distance = difference
+		return result
 
 
 var faces: Array[Face] = []

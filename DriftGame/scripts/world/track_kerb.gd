@@ -171,7 +171,7 @@ static func find_for_road(source: MeshInstance3D) -> Array[TrackKerb]:
 	return kerbs
 
 
-func build_kerb_mesh(flat_top: bool = false, world_to_local: Variant = null) -> ArrayMesh:
+func build_kerb_mesh(flat_top: bool = false, world_to_local: Variant = null, top_only: bool = false) -> ArrayMesh:
 	if not is_instance_valid(road_mesh) or road_mesh == self:
 		return null
 	var road := RoadStrip.read(road_mesh)
@@ -205,7 +205,7 @@ func build_kerb_mesh(flat_top: bool = false, world_to_local: Variant = null) -> 
 	var stripe_end := minf(end, first + stripe_lengths[stripe])
 	var spacing := maxf(0.05, mesh_resolution)
 	var profile := sample_profile(vertices, row_spacing, road_length, closed, distance, float(full_loop and not flat_top), inverse)
-	if not full_loop:
+	if not full_loop and not top_only:
 		strips[0].set_smooth_group(-1)
 		append_triangle(strips[0], profile[0], profile[2], profile[3])
 	while distance < end - DISTANCE_EPSILON:
@@ -216,9 +216,9 @@ func build_kerb_mesh(flat_top: bool = false, world_to_local: Variant = null) -> 
 		if flat_top:
 			fade = 0.0
 		var next_profile := sample_profile(vertices, row_spacing, road_length, closed, next, fade, inverse)
-		for face in range(profile.size() - 1):
+		for face in range(2 if top_only else profile.size() - 1):
 			append_face(strips[stripe], profile, next_profile, face)
-		if not full_loop and next >= end - DISTANCE_EPSILON:
+		if not top_only and not full_loop and next >= end - DISTANCE_EPSILON:
 			strips[stripe].set_smooth_group(-1)
 			append_triangle(strips[stripe], next_profile[0], next_profile[3], next_profile[2])
 		profile = next_profile
